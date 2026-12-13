@@ -1,5 +1,6 @@
 name: TextCut
 on:
+  workflow_dispatch:
   push:
     branches: [main]
 permissions:
@@ -8,18 +9,21 @@ jobs:
   build:
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
-      - name: Check signing configuration
-        env:
-          KEY: ${{ secrets.ASC_PRIVATE_KEY }}
-          CERT: ${{ secrets.SIGNING_CERT_P12 }}
-          ID: ${{ secrets.ASC_KEY_ID }}
-          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
-        run: |
-          for name in KEY CERT ID ISSUER; do test -n "${!name}" || echo "Missing $name"; done
-          xcodebuild -version
+      - uses: actions/checkout@v6
       - run: |
           brew install xcodegen
           swift Icon.swift
           xcodegen generate
           xcodebuild -project TextCut.xcodeproj -scheme TextCut -destination 'generic/platform=iOS' -configuration Release CODE_SIGNING_ALLOWED=NO build
+      - name: Validate release script
+        run: bash -n release.sh
+      - name: Sign and upload TextCut
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          CERT: ${{ secrets.SIGNING_CERT_P12 }}
+          PASS: ${{ secrets.SIGNING_CERT_PASSWORD }}
+          PROFILE: ${{ secrets.PROVISIONING_PROFILE }}
+        run: bash release.sh
