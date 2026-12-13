@@ -1,0 +1,25 @@
+name: TextCut
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check signing configuration
+        env:
+          KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          CERT: ${{ secrets.SIGNING_CERT_P12 }}
+          ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          for name in KEY CERT ID ISSUER; do test -n "${!name}" || echo "Missing $name"; done
+          xcodebuild -version
+      - run: |
+          brew install xcodegen
+          swift Icon.swift
+          xcodegen generate
+          xcodebuild -project TextCut.xcodeproj -scheme TextCut -destination 'generic/platform=iOS' -configuration Release CODE_SIGNING_ALLOWED=NO build

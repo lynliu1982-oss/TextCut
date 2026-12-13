@@ -1,0 +1,26 @@
+name: TextCut
+targets:
+  TextCut:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [Sources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lennywang1331.textcut
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0"
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: 文字快剪
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: {}
+        NSCameraUsageDescription: 拍摄用于文字剪辑的视频 / Record a clip for editing.
+        NSMicrophoneUsageDescription: 录制视频中的声音 / Capture audio while filming.
+        NSSpeechRecognitionUsageDescription: 识别视频语音以按句剪辑，部分音频可能发送至 Apple。Transcribe speech for editing. Audio may be sent to Apple.
