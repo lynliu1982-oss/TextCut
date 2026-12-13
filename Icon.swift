@@ -1,16 +1,19 @@
-import AppKit
-let rep = NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:1024,pixelsHigh:1024,bitsPerSample:8,samplesPerPixel:3,hasAlpha:false,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
-NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep:rep)
-NSColor(calibratedRed:0.06,green:0.09,blue:0.16,alpha:1).setFill()
-NSRect(x:0,y:0,width:1024,height:1024).fill()
+import CoreGraphics
+import Foundation
+import ImageIO
+let c = CGContext(data:nil,width:1024,height:1024,bitsPerComponent:8,bytesPerRow:4096,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.noneSkipLast.rawValue)!
+c.setFillColor(red:0.07,green:0.08,blue:0.13,alpha:1)
+c.fill(CGRect(x:0,y:0,width:1024,height:1024))
 for i in 0...2 {
-    (i == 1 ? NSColor.white : NSColor.systemMint).setFill()
-    NSBezierPath(roundedRect:NSRect(x:190,y:CGFloat(260+i*190),width:i == 1 ? 355:644,height:118),xRadius:59,yRadius:59).fill()
+    c.setFillColor(red:i == 1 ? 1:0.39,green:i == 1 ? 1:0.42,blue:1,alpha:1)
+    c.addPath(CGPath(roundedRect:CGRect(x:190,y:CGFloat(260+i*190),width:i == 1 ? 355:644,height:118),cornerWidth:59,cornerHeight:59,transform:nil))
+    c.fillPath()
 }
-let play = NSBezierPath()
-play.move(to:NSPoint(x:638,y:395))
-play.line(to:NSPoint(x:835,y:509))
-play.line(to:NSPoint(x:638,y:623))
-play.close()
-play.fill()
-try rep.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"Sources/Assets.xcassets/AppIcon.appiconset/icon.png"))
+c.move(to:CGPoint(x:638,y:395))
+c.addLine(to:CGPoint(x:835,y:509))
+c.addLine(to:CGPoint(x:638,y:623))
+c.fillPath()
+let url = URL(fileURLWithPath:"Sources/Assets.xcassets/AppIcon.appiconset/icon.png")
+let dest = CGImageDestinationCreateWithURL(url as CFURL,"public.png" as CFString,1,nil)!
+CGImageDestinationAddImage(dest,c.makeImage()!,nil)
+precondition(CGImageDestinationFinalize(dest))
