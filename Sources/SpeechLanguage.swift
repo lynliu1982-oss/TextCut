@@ -22,3 +22,35 @@ enum SpeechLanguage {
         return matches.first(where: { $0.language.script?.identifier == script }) ?? matches.first
     }
 }
+
+enum AppLanguage: String, CaseIterable {
+    case system = "", mandarin = "zh", taiwan = "zh-TW", cantonese = "zh-HK", english = "en", japanese = "ja"
+
+    static func active(_ choice: String, preferred: [String]) -> AppLanguage {
+        if let manual = AppLanguage(rawValue: choice), manual != .system { return manual }
+        for tag in preferred {
+            let locale = Locale(identifier: tag)
+            switch locale.language.languageCode?.identifier {
+            case "zh", "cmn":
+                if locale.language.script?.identifier != "Hans" && ["HK","MO"].contains(locale.region?.identifier ?? "") { return .cantonese }
+                return locale.language.script?.identifier == "Hant" ? .taiwan : .mandarin
+            case "yue": return .cantonese
+            case "ja": return .japanese
+            case "en": return .english
+            default: continue
+            }
+        }
+        return .english
+    }
+
+    func identifier(preferred: [String]) -> String {
+        switch self {
+        case .mandarin: return "zh-Hans-CN"
+        case .taiwan: return "zh-Hant-TW"
+        case .cantonese: return "zh-Hant-HK"
+        case .japanese: return "ja-JP"
+        case .english: return preferred.first { Locale(identifier:$0).language.languageCode?.identifier == "en" } ?? "en-US"
+        case .system: return Self.active("",preferred:preferred).identifier(preferred:preferred)
+        }
+    }
+}

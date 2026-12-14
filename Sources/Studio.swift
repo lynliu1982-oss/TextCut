@@ -106,7 +106,7 @@ struct Phrase: Identifiable {
         guard length.isFinite, length > 0, !(try await asset.loadTracks(withMediaType:.audio)).isEmpty else { throw Failure.video }
         guard SpeechTranscriber.isAvailable else { throw Failure.speech }
         let locales = await SpeechTranscriber.supportedLocales
-        guard let selected = SpeechLanguage.resolve(manual: language, preferred: Locale.preferredLanguages,
+        guard let selected = SpeechLanguage.resolve(manual: language, preferred: [],
                                                     supported: Set(locales)) else { throw Failure.speech }
         let transcriber = SpeechTranscriber(locale: selected, transcriptionOptions: [],
                                            reportingOptions: [], attributeOptions: [.audioTimeRange])
