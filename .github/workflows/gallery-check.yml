@@ -1,0 +1,21 @@
+name: TextCut
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/gallery-check]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          export DEVELOPER_DIR="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
+          xcodebuild -version
+          swiftc Sources/SpeechLanguage.swift Sources/Transcript.swift Sources/WorkFile.swift Tests/main.swift -o "$RUNNER_TEMP/check-language"
+          "$RUNNER_TEMP/check-language"
+          brew install xcodegen
+          swift Icon.swift
+          xcodegen generate
+          xcodebuild -project TextCut.xcodeproj -scheme TextCut -destination 'generic/platform=iOS' -configuration Release CODE_SIGNING_ALLOWED=NO build
