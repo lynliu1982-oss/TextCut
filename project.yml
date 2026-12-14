@@ -20,6 +20,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         ITSAppUsesNonExemptEncryption: false
+        CFBundleLocalizations: [en, zh-Hans, zh-Hant]
         UILaunchScreen: {}
         NSCameraUsageDescription: 拍摄用于文字剪辑的视频 / Record a clip for editing.
         NSMicrophoneUsageDescription: 录制视频中的声音 / Capture audio while filming.

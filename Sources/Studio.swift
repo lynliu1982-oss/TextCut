@@ -103,7 +103,11 @@ struct Phrase: Identifiable {
         let asset = AVURLAsset(url:url)
         let length = try await asset.load(.duration).seconds
         guard length.isFinite, length > 0, !(try await asset.loadTracks(withMediaType:.audio)).isEmpty else { throw Failure.video }
-        guard let engine = SFSpeechRecognizer(locale: language.isEmpty ? .current : Locale(identifier:language)), engine.isAvailable else { throw Failure.speech }
+        guard let selected = SpeechLanguage.resolve(manual: language, preferred: Locale.preferredLanguages,
+                                                    supported: SFSpeechRecognizer.supportedLocales()),
+              let engine = SFSpeechRecognizer(locale: selected), engine.isAvailable,
+              engine.locale.language.languageCode == selected.language.languageCode
+        else { throw Failure.speech }
         let temp = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
         defer { try? FileManager.default.removeItem(at: temp) }
         guard let audio = AVAssetExportSession(asset:asset,presetName:AVAssetExportPresetAppleM4A) else { throw Failure.video }

@@ -61,7 +61,7 @@ struct Editor: View {
                 Text("English").tag("en")
             }
             Picker(t("识别语言","Speech"),selection:$speech) {
-                Text(t("跟随系统","System")).tag("")
+                Text(t("跟随系统","System") + " · " + (Locale.preferredLanguages.first ?? "—")).tag("")
                 Text("普通话").tag("zh-CN")
                 Text("English").tag("en-US")
                 Text("廣東話").tag("zh-HK")

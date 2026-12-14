@@ -11,6 +11,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: |
+          swiftc Sources/SpeechLanguage.swift Tests/main.swift -o "$RUNNER_TEMP/check-language"
+          "$RUNNER_TEMP/check-language"
           brew install xcodegen
           swift Icon.swift
           xcodegen generate
