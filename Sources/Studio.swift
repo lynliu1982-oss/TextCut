@@ -155,7 +155,7 @@ enum Failure: Error { case video, speech, permission, empty, export }
             }
         }
         withExtendedLifetime(analyzer) {}
-        let rows = Transcript.rows(words, length:length, english:selected.language.languageCode?.identifier == "en")
+        let rows = Transcript.rows(words, length:length, language:selected.language.languageCode?.identifier ?? "")
         guard !rows.isEmpty else { throw Failure.empty }
         let previous = source
         source = url

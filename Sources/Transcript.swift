@@ -47,12 +47,37 @@ enum Transcript {
     private static let closing = Set("”’」』】》）)]〉»\"'")
 
     // Only interpolate where Speech supplies a single range for multiple clauses.
-    static func rows(_ input: [Token], length: Double, english: Bool) -> [Phrase] {
+    static func rows(_ input: [Token], length: Double, language: String) -> [Phrase] {
+        let compact = ["zh","yue","cmn","ja","th","lo","km","my"].contains(language)
+        let marks = punctuation.union(compact ? Set<Character>() : Set(":؛،؟।॥"))
+        let links: Set<String>
+        let weakWords: Set<String>
+        switch language {
+        case "en":
+            links = ["and","but","or","because","when","while","so"]
+            weakWords = ["i","we","you","they","he","she","the","a","an","to","of","and","in","on","my","along"]
+        case "de":
+            links = ["und","aber","oder","weil","wenn","dass"]
+            weakWords = ["der","die","das","ein","eine","ich","zu","mit","in","und"]
+        case "fr":
+            links = ["et","mais","ou","car","quand","donc"]
+            weakWords = ["le","la","les","un","une","des","de","du","à","je","et"]
+        case "es":
+            links = ["y","pero","o","porque","cuando","aunque"]
+            weakWords = ["el","la","los","las","un","una","de","a","en","y"]
+        case "pt":
+            links = ["e","mas","ou","porque","quando","então"]
+            weakWords = ["o","a","os","as","um","uma","de","do","da","em","e"]
+        case "ko":
+            links = ["그리고","하지만","그래서","또는","그런데"]
+            weakWords = ["이","그","저","한"]
+        default: links = []; weakWords = []
+        }
         var tokens = [Token]()
         for var token in input {
             token.substring = token.substring.trimmingCharacters(in:.whitespacesAndNewlines)
             guard !token.substring.isEmpty else { continue }
-            if !tokens.isEmpty && token.substring.allSatisfy({ punctuation.contains($0) || closing.contains($0) }) {
+            if !tokens.isEmpty && token.substring.allSatisfy({ marks.contains($0) || closing.contains($0) }) {
                 let i = tokens.count - 1
                 tokens[i].substring += token.substring
                 tokens[i].duration = max(tokens[i].duration, token.timestamp + token.duration - tokens[i].timestamp)
@@ -77,9 +102,9 @@ enum Transcript {
                 pending = false
             }
             for (i,c) in chars.enumerated() {
-                if pending && !c.isWhitespace && !closing.contains(c) && !punctuation.contains(c) { appendChunk() }
+                if pending && !c.isWhitespace && !closing.contains(c) && !marks.contains(c) { appendChunk() }
                 text.append(c)
-                guard punctuation.contains(c) || (english && c == ":") else { continue }
+                guard marks.contains(c) else { continue }
                 let before = i > 0 ? chars[i-1] : words.last?.substring.last
                 let after = i+1 < chars.count ? chars[i+1] : next
                 if ".,．:".contains(c) && before?.isNumber == true && after?.isNumber == true { continue }
@@ -101,7 +126,9 @@ enum Transcript {
             start = first.timestamp
         }
         func append(_ text: String, to line: inout String) {
-            if line.last?.isASCII == true && !(line.last == "." || line.last == ",") && (text.first?.isLetter == true || text.first?.isNumber == true) {
+            if let left = line.last, let right = text.first,
+               (!compact || left.isASCII), left.isLetter || left.isNumber || closing.contains(left),
+               right.isLetter || right.isNumber || "¿¡".contains(right) {
                 line += " "
             }
             line += text
@@ -118,7 +145,7 @@ enum Transcript {
                 append(words[i].substring, to:&line)
                 last = i
                 if words[i].endsClause || gap(after:i) > 0.48 { break }
-                if !english {
+                if compact {
                     if line.count > 30 { break }
                     continue
                 }
@@ -130,8 +157,8 @@ enum Transcript {
                         size += words[j].substring.count + 1
                         guard j >= first+2 else { continue }
                         let next = words[j+1].substring.lowercased()
-                        let link = ["and","but","or","because","when","while","so"].contains(next)
-                        let weak = ["i","we","you","they","he","she","the","a","an","to","of","and","in","on","my","along"].contains(words[j].substring.lowercased())
+                        let link = links.contains(next)
+                        let weak = weakWords.contains(words[j].substring.lowercased())
                         let score = gap(after:j)*50 - abs(Double(size)-38)
                             + (link ? 14.0 : 0) - (weak ? 30.0 : 0)
                         if score > best { best = score; last = j }

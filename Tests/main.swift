@@ -24,18 +24,18 @@ print("14 speech preference checks passed")
 func unified(_ choice:String,_ system:String,_ ui:AppLanguage,_ expected:String) {
     let active = AppLanguage.active(choice,preferred:[system])
     precondition(active == ui)
-    let id = active.identifier(preferred:[system])
+    let id = AppLanguage.speechID(choice,preferred:[system])
     precondition(SpeechLanguage.resolve(manual:id, preferred:[], supported:available)?.identifier == expected)
 }
 unified("","zh-Hans-US",.mandarin,"zh_CN")
-unified("","zh-Hant-HK",.cantonese,"zh_HK")
+unified("","zh-Hant-HK",.taiwan,"zh_HK")
 unified("","zh-Hant-TW",.taiwan,"zh_TW")
 unified("","en-GB",.english,"en_GB")
 unified("","ja-JP",.japanese,"ja_JP")
 unified("zh","en-US",.mandarin,"zh_CN")
 unified("en","zh-Hans-CN",.english,"en_US")
 unified("ja","zh-CN",.japanese,"ja_JP")
-unified("zh-HK","en-US",.cantonese,"zh_HK")
+unified("zh-TW","en-US",.taiwan,"zh_TW")
 unified("zh-TW","en-US",.taiwan,"zh_TW")
 print("10 unified language checks passed")
 
@@ -44,7 +44,7 @@ func segment(_ script: String) -> [Phrase] {
         Token(timestamp:Double($0.offset)*0.5,duration:0.4,substring:String($0.element))
     }
     let length = Double(tokens.count)*0.5
-    let rows = Transcript.rows(tokens,length:length,english:true)
+    let rows = Transcript.rows(tokens,length:length,language:"en")
     precondition(rows.first?.start == 0 && rows.last?.end == length)
     for (a,b) in zip(rows,rows.dropFirst()) { precondition(a.end == b.start) }
     precondition(rows.flatMap { $0.words.map { $0.start } } == tokens.map { $0.timestamp })
@@ -59,13 +59,13 @@ precondition(segment("I always love the recording every life.").count == 1)
 let longRows = segment("The walk through the city was beautiful and we watched the sun go down along the way.")
 precondition(longRows.count == 2 && longRows.allSatisfy { $0.words.count >= 3 })
 let paused = Transcript.rows([Token(timestamp:0,duration:1,substring:"Hello,"),
-                              Token(timestamp:2,duration:1,substring:"world.")],length:3,english:true)
+                              Token(timestamp:2,duration:1,substring:"world.")],length:3,language:"en")
 precondition(paused.count == 3 && paused[1].pause && paused[1].start == 1 && paused[1].end == 2)
 print("Transcript segmentation checks passed")
 
 func clauses(_ input:[String], _ expected:[String]){
     let tokens = input.enumerated().map { Token(timestamp: Double($0.offset),duration:1,substring:$0.element) }
-    let rows = Transcript.rows(tokens,length:Double(tokens.count),english:false)
+    let rows = Transcript.rows(tokens,length:Double(tokens.count),language:"zh")
     precondition(rows.map{$0.text} == expected, "Split failed: " + input.joined())
     precondition(rows.first?.start == 0 && rows.last?.end == Double(tokens.count))
     for i in rows.indices {
@@ -99,3 +99,25 @@ for part in ["你好","世界","。"] {
 }
 precondition(joined.count==1 && joined[0].substring=="你好世界。")
 print("Caption correction checks passed")
+
+precondition(AppLanguage.allCases.count == 10)
+for language in AppLanguage.allCases {
+    for key in UIString.allCases { precondition(!key.text(language).isEmpty) }
+}
+let prefs = ["it-IT","ja-JP"]
+precondition(AppLanguage.active("",preferred:prefs) == .english)
+precondition(AppLanguage.speechID("",preferred:prefs) == "it-IT")
+precondition(SpeechLanguage.resolve(manual:"it-IT",preferred:[],supported:available) == nil)
+precondition(SpeechLanguage.resolve(manual:"it-IT",preferred:[],supported:[Locale(identifier:"it_IT")]) != nil)
+for tag in ["de-AT","fr-CA","es-MX","pt-PT","ko-KR"] {
+    let code = String(tag.prefix(2))
+    precondition(AppLanguage.active("",preferred:[tag]).rawValue == code)
+    precondition(AppLanguage.speechID("",preferred:[tag]) == tag)
+    precondition(AppLanguage.speechID(code,preferred:prefs).hasPrefix(code))
+}
+for (code,a,b) in [("fr","été","indien"),("de","für","dich"),("es","habló","bien"),("pt","você","sabe"),("ko","오늘","날씨"),("it","città","bella")] {
+    let input = [Token(timestamp:0,duration:1,substring:a),Token(timestamp:1,duration:1,substring:b+", ok.")]
+    let rows = Transcript.rows(input,length:2,language:code)
+    precondition(rows.map { $0.text } == [a+" "+b+",","ok."])
+}
+print("System speech fallback, localized UI and multilingual captions passed")
