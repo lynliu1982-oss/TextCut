@@ -135,6 +135,11 @@ enum Failure: Error { case video, speech, permission, empty, export }
                 }
                 prefix = ""
             }
+            if batch.isEmpty, !words.isEmpty, !prefix.isEmpty,
+               prefix.allSatisfy({ $0.isPunctuation || $0.isWhitespace }) {
+                words[words.count-1].substring += prefix
+                continue
+            }
             if batch.isEmpty, result.range.duration.seconds > 0 {
                 batch.append(Token(timestamp:max(0,result.range.start.seconds),
                                    duration:result.range.duration.seconds,substring:String(rich.characters)))

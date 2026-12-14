@@ -62,3 +62,24 @@ let paused = Transcript.rows([Token(timestamp:0,duration:1,substring:"Hello,"),
                               Token(timestamp:2,duration:1,substring:"world.")],length:3,english:true)
 precondition(paused.count == 3 && paused[1].pause && paused[1].start == 1 && paused[1].end == 2)
 print("Transcript segmentation checks passed")
+
+func clauses(_ input:[String], _ expected:[String]){
+    let tokens = input.enumerated().map { Token(timestamp: Double($0.offset),duration:1,substring:$0.element) }
+    let rows = Transcript.rows(tokens,length:Double(tokens.count),english:false)
+    precondition(rows.map{$0.text} == expected, "Split failed: " + input.joined())
+    precondition(rows.first?.start == 0 && rows.last?.end == Double(tokens.count))
+    for i in rows.indices {
+        precondition(rows[i].end > rows[i].start)
+        if i > 0 { precondition(rows[i-1].end == rows[i].start) }
+    }
+}
+clauses(["今天，天气不错。我们走吧！"],["今天，","天气不错。","我们走吧！"])
+clauses(["你好","，","世界","。","再见"],["你好，","世界。","再见"])
+clauses(["他说：“好。”","然后走了。"],["他说：“好。”","然后走了。"])
+clauses(["Hello, world. Next!"],["Hello,","world.","Next!"])
+clauses(["一，","二。","三"],["一，","二。","三"])
+clauses(["3.14元，1,000个。"],["3.14元，","1,000个。"])
+clauses(["3",".","14","。","好"],["3.14。","好"])
+clauses(["甲！？乙；丙"],["甲！？","乙；","丙"])
+clauses(["你好。  ","下一句"],["你好。","下一句"])
+print("9 punctuation checks passed")

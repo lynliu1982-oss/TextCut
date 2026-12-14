@@ -11,13 +11,64 @@ struct Phrase: Identifiable {
 }
 
 struct Token {
-    let timestamp: Double
-    var duration: Double
-    var substring: String
-}
+        let timestamp: Double
+        var duration: Double
+        var substring: String
+        var endsClause = false
+    }
 
 enum Transcript {
-    static func rows(_ words: [Token], length: Double, english: Bool) -> [Phrase] {
+    private static let punctuation = Set("，,。.!！?？；;…｡．、")
+    private static let closing = Set("”’」』】》）)]〉»\"'")
+
+    // Only interpolate where Speech supplies a single range for multiple clauses.
+    static func rows(_ input: [Token], length: Double, english: Bool) -> [Phrase] {
+        var tokens = [Token]()
+        for var token in input {
+            token.substring = token.substring.trimmingCharacters(in:.whitespacesAndNewlines)
+            guard !token.substring.isEmpty else { continue }
+            if !tokens.isEmpty && token.substring.allSatisfy({ punctuation.contains($0) || closing.contains($0) }) {
+                let i = tokens.count - 1
+                tokens[i].substring += token.substring
+                tokens[i].duration = max(tokens[i].duration, token.timestamp + token.duration - tokens[i].timestamp)
+            } else { tokens.append(token) }
+        }
+        var words = [Token]()
+        for (index,token) in tokens.enumerated() {
+            let chars = Array(token.substring)
+            let next = index+1 < tokens.count ? tokens[index+1].substring.first : nil
+            let limit = index+1 < tokens.count ? tokens[index+1].timestamp : length
+            let duration = min(token.duration,limit-token.timestamp)
+            guard duration > 0 else { continue }
+            var chunks = [(String,Bool,Int)]()
+            var text = "", pending = false
+            func appendChunk() {
+                let trimmed = text.trimmingCharacters(in:.whitespacesAndNewlines)
+                if !trimmed.isEmpty {
+                    let weight = trimmed.filter { !$0.isWhitespace && !$0.isPunctuation }.count
+                    chunks.append((trimmed,pending,max(1,weight)))
+                }
+                text = ""
+                pending = false
+            }
+            for (i,c) in chars.enumerated() {
+                if pending && !c.isWhitespace && !closing.contains(c) && !punctuation.contains(c) { appendChunk() }
+                text.append(c)
+                guard punctuation.contains(c) || (english && c == ":") else { continue }
+                let before = i > 0 ? chars[i-1] : words.last?.substring.last
+                let after = i+1 < chars.count ? chars[i+1] : next
+                if ".,．:".contains(c) && before?.isNumber == true && after?.isNumber == true { continue }
+                pending = true
+            }
+            appendChunk()
+            let total = chunks.reduce(0) { $0 + $1.2 }
+            var offset = 0
+            for (value,ends,weight) in chunks {
+                let time = token.timestamp + duration * Double(offset) / Double(total)
+                words.append(Token(timestamp:time,duration:duration * Double(weight) / Double(total),substring:value,endsClause:ends))
+                offset += weight
+            }
+        }
         var rows = [Phrase]()
         var start = 0.0
         if let first = words.first, first.timestamp > 0.6 {
@@ -25,7 +76,7 @@ enum Transcript {
             start = first.timestamp
         }
         func append(_ text: String, to line: inout String) {
-            if line.last?.isASCII == true && (text.first?.isLetter == true || text.first?.isNumber == true) {
+            if line.last?.isASCII == true && !(line.last == "." || line.last == ",") && (text.first?.isLetter == true || text.first?.isNumber == true) {
                 line += " "
             }
             line += text
@@ -41,13 +92,11 @@ enum Transcript {
             for i in first..<words.count {
                 append(words[i].substring, to:&line)
                 last = i
-                let mark = line.last ?? " "
-                if "。！？.!?".contains(mark) || gap(after:i) > 0.48 { break }
+                if words[i].endsClause || gap(after:i) > 0.48 { break }
                 if !english {
                     if line.count > 30 { break }
                     continue
                 }
-                if ",;:".contains(mark) { break }
                 // Look ahead before wrapping so short endings stay with their clause.
                 if line.count > 64 && i-first >= 5 {
                     var best = -Double.infinity
