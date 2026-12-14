@@ -24,10 +24,10 @@ struct Editor: View {
         Task { @MainActor in
             defer { studio.busy = false }
             do { try await work() }
-            catch Failure.permission { studio.error = t("请在系统设置中允许所需的相机、麦克风或语音识别权限。","Allow the required camera, microphone or speech permissions in Settings.") }
+            catch Failure.permission { studio.error = t("请在系统设置中允许所需的相机和麦克风权限。","Allow the required camera and microphone permissions in Settings.") }
             catch Failure.video { studio.error = t("请使用含声音的视频。","Choose a video with audio.") }
             catch Failure.empty { studio.error = t("未识别到语音。","No speech found.") }
-            catch Failure.speech { studio.error = t("语音识别不可用，请切换语言或检查网络。","Speech unavailable. Check language and network.") }
+            catch Failure.speech { studio.error = t("此设备或语言暂不支持本地转写，请在地球菜单中选择支持的语言。","On-device transcription unavailable. Check device support or select another language.") }
             catch { studio.error = error.localizedDescription }
         }
     }
@@ -225,7 +225,7 @@ struct Editor: View {
         }
         .preferredColorScheme(.dark).tint(.indigo)
         .disabled(studio.busy)
-        .overlay { if studio.busy { ProgressView(t("处理中…","Processing…")).padding(24).background(.regularMaterial,in:RoundedRectangle(cornerRadius:16)) } }
+        .overlay { if studio.busy { ProgressView(studio.downloading ? t("正在下载语音模型…","Downloading speech model…") : t("处理中…","Processing…")).padding(24).background(.regularMaterial,in:RoundedRectangle(cornerRadius:16)) } }
         .onChange(of:pick) { _,item in
             guard let item else { return }
             run {

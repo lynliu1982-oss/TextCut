@@ -3,7 +3,7 @@ targets:
   TextCut:
     type: application
     platform: iOS
-    deploymentTarget: "17.0"
+    deploymentTarget: "26.0"
     sources: [Sources]
     settings:
       base:
@@ -24,4 +24,4 @@ targets:
         UILaunchScreen: {}
         NSCameraUsageDescription: 拍摄用于文字剪辑的视频 / Record a clip for editing.
         NSMicrophoneUsageDescription: 录制视频中的声音 / Capture audio while filming.
-        NSSpeechRecognitionUsageDescription: 识别视频语音以按句剪辑，部分音频可能发送至 Apple。Transcribe speech for editing. Audio may be sent to Apple.
+        NSSpeechRecognitionUsageDescription: 在设备上识别视频语音，用于按文字剪辑。Transcribe video speech on this device for editing.

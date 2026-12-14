@@ -61,7 +61,12 @@ struct Phrase: Identifiable {
     @Published var works = [URL]()
     let player = AVPlayer()
     var source: URL?
-    var session: SFSpeechRecognitionTask?
+    @Published var downloading = false
+    private struct Token {
+        let timestamp: Double
+        var duration: Double
+        var substring: String
+    }
     var composition: AVMutableComposition?
     var captions = [Phrase]()
     var ids = [UUID]()
@@ -96,18 +101,20 @@ struct Phrase: Identifiable {
     }
 
     func recognize(_ url: URL, language: String) async throws {
-        let status = await withCheckedContinuation { c in
-            SFSpeechRecognizer.requestAuthorization { c.resume(returning:$0) }
-        }
-        guard status == .authorized else { throw Failure.permission }
         let asset = AVURLAsset(url:url)
         let length = try await asset.load(.duration).seconds
         guard length.isFinite, length > 0, !(try await asset.loadTracks(withMediaType:.audio)).isEmpty else { throw Failure.video }
+        guard SpeechTranscriber.isAvailable else { throw Failure.speech }
+        let locales = await SpeechTranscriber.supportedLocales
         guard let selected = SpeechLanguage.resolve(manual: language, preferred: Locale.preferredLanguages,
-                                                    supported: SFSpeechRecognizer.supportedLocales()),
-              let engine = SFSpeechRecognizer(locale: selected), engine.isAvailable,
-              engine.locale.language.languageCode == selected.language.languageCode
-        else { throw Failure.speech }
+                                                    supported: Set(locales)) else { throw Failure.speech }
+        let transcriber = SpeechTranscriber(locale: selected, transcriptionOptions: [],
+                                           reportingOptions: [], attributeOptions: [.audioTimeRange])
+        if let download = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+            downloading = true
+            defer { downloading = false }
+            try await download.downloadAndInstall()
+        }
         let temp = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
         defer { try? FileManager.default.removeItem(at: temp) }
         guard let audio = AVAssetExportSession(asset:asset,presetName:AVAssetExportPresetAppleM4A) else { throw Failure.video }
@@ -115,30 +122,53 @@ struct Phrase: Identifiable {
         audio.outputFileType = .m4a
         await audio.export()
         guard audio.status == .completed else { throw audio.error ?? Failure.video }
-        let request = SFSpeechURLRecognitionRequest(url:temp)
-        request.shouldReportPartialResults = false
-        request.addsPunctuation = true
-        request.requiresOnDeviceRecognition = engine.supportsOnDeviceRecognition
-        let words: [SFTranscriptionSegment] = try await withCheckedThrowingContinuation { c in
-            session = engine.recognitionTask(with:request) { [weak self] result, problem in
-                Task { @MainActor in
-                    guard let self, self.session != nil else { return }
-                    if let result, result.isFinal {
-                        self.session = nil
-                        c.resume(returning:result.bestTranscription.segments)
-                    } else if let problem {
-                        self.session = nil
-                        c.resume(throwing:problem)
-                    }
+        let analyzer = SpeechAnalyzer(modules: [transcriber])
+        let input = try AVAudioFile(forReading: temp)
+        var words = [Token]()
+        try await analyzer.start(inputAudioFile: input, finishAfterFile: true)
+        for try await result in transcriber.results where result.isFinal {
+            let rich = result.text
+            var batch = [Token]()
+            var prefix = ""
+            for run in rich.runs {
+                let fragment = String(rich[run.range].characters)
+                guard let range = run.audioTimeRange, range.isValid,
+                      range.start.seconds.isFinite, range.end.seconds.isFinite,
+                      range.duration.seconds > 0 else {
+                    if batch.isEmpty { prefix += fragment }
+                    else { batch[batch.count-1].substring += fragment }
+                    continue
                 }
+                let begin = max(0, range.start.seconds)
+                let end = min(length, range.end.seconds)
+                guard begin < end else { continue }
+                if let last = batch.last, begin <= last.timestamp {
+                    batch[batch.count-1].substring += fragment
+                    batch[batch.count-1].duration = max(last.duration,end-last.timestamp)
+                } else {
+                    batch.append(Token(timestamp:begin,duration:end-begin,substring:prefix+fragment))
+                }
+                prefix = ""
+            }
+            if batch.isEmpty, result.range.duration.seconds > 0 {
+                batch.append(Token(timestamp:max(0,result.range.start.seconds),
+                                   duration:result.range.duration.seconds,substring:String(rich.characters)))
+            }
+            for var token in batch {
+                token.substring = token.substring.trimmingCharacters(in:.whitespacesAndNewlines)
+                guard !token.substring.isEmpty, token.timestamp < length,
+                      token.timestamp > (words.last?.timestamp ?? -1) else { continue }
+                token.duration = min(token.duration,length-token.timestamp)
+                words.append(token)
             }
         }
+        withExtendedLifetime(analyzer) {}
         var rows = [Phrase]()
         var parts = [Word]()
         var line = "", start = 0.0
         for (i,w) in words.enumerated() {
             let next = i+1 < words.count ? words[i+1].timestamp : length
-            let stop = w.timestamp + w.duration
+            let stop = min(next,w.timestamp + w.duration)
             if i == 0 && w.timestamp > 0.6 {
                 rows.append(Phrase(start:0,end:w.timestamp,text:"",pause:true))
                 start = w.timestamp
