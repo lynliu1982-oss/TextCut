@@ -133,7 +133,7 @@ func testWorkFiles() throws {
     try Data([2]).write(to:b)
     try fm.setAttributes([.modificationDate:Date(timeIntervalSince1970:12345)],ofItemAtPath:b.path)
     let list = try WorkFile.list(in:folder)
-    precondition(list.count==2 && list[0].url == a)
+    precondition(list.count==2 && list[0].url.lastPathComponent == a.lastPathComponent && list[0].modified > list[1].modified)
     for x in ["../bad"," ","other.mp4","a/b","..",".mp4"] {
         do { try list[0].rename(x); fatalError("invalid name accepted") } catch is WorkFile.Issue {}
     }
