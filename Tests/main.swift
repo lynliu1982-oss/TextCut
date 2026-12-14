@@ -121,3 +121,28 @@ for (code,a,b) in [("fr","été","indien"),("de","für","dich"),("es","habló","
     precondition(rows.map { $0.text } == [a+" "+b+",","ok."])
 }
 print("System speech fallback, localized UI and multilingual captions passed")
+
+func testWorkFiles() throws {
+    let folder = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let fm = FileManager.default
+    try fm.createDirectory(at:folder,withIntermediateDirectories:true)
+    defer { try? fm.removeItem(at:folder) }
+    let a = folder.appendingPathComponent("before.mp4")
+    let b = folder.appendingPathComponent("other.mp4")
+    try Data([1]).write(to:a)
+    try Data([2]).write(to:b)
+    try fm.setAttributes([.modificationDate:Date(timeIntervalSince1970:12345)],ofItemAtPath:b.path)
+    let list = try WorkFile.list(in:folder)
+    precondition(list.count==2 && list[0].url == a)
+    for x in ["../bad"," ","other.mp4","a/b","..",".mp4"] {
+        do { try list[0].rename(x); fatalError("invalid name accepted") } catch is WorkFile.Issue {}
+    }
+    try list[0].rename(" 作品一.mp4 ")
+    let updated = try WorkFile.list(in:folder)
+    precondition(updated[0].url.lastPathComponent == "作品一.mp4")
+    let data = try Data(contentsOf:updated[0].url)
+    let untouched = try Data(contentsOf:b)
+    precondition(data == Data([1]) && untouched == Data([2]) && !fm.fileExists(atPath:a.path))
+}
+try testWorkFiles()
+print("Gallery tests passed")

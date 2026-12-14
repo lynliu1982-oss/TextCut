@@ -63,7 +63,7 @@ enum AppLanguage: String, CaseIterable {
 }
 
 enum UIString: CaseIterable {
-    case permissions, video, empty, unsupported, importMovie, record, language, system, retranscribe, editCaption, restore, onlyCaption, cancel, save, speed, pause, restoreFirst, remove, hold, clear, search, delete, back, title, instructions, replace, name, gallery, download, processing, noExports, done, notice, ok, settings
+    case permissions, video, empty, unsupported, importMovie, record, language, system, retranscribe, editCaption, restore, onlyCaption, cancel, save, speed, pause, restoreFirst, remove, hold, clear, search, delete, back, title, instructions, replace, name, gallery, download, processing, noExports, done, notice, ok, settings, rename, invalidName, taken, photos, both, savedPhotos, photosDenied
     func text(_ language: AppLanguage) -> String {
         let index: Int
         switch language {
@@ -115,6 +115,13 @@ enum UIString: CaseIterable {
         case .done: return ["Done","完成","完成","完了","Fertig","Terminé","Listo","Concluir","완료"]
         case .notice: return ["Notice","提示","提示","お知らせ","Hinweis","Information","Aviso","Aviso","알림"]
         case .ok: return ["OK","好","好","OK","OK","OK","Aceptar","OK","확인"]
+        case .rename: return ["Rename","重命名","重新命名","名前を変更","Umbenennen","Renommer","Cambiar nombre","Renomear","이름 변경"]
+        case .invalidName: return ["Invalid name","文件名无效","檔名無效","無効な名前","Ungültiger Name","Nom invalide","Nombre no válido","Nome inválido","잘못된 이름"]
+        case .taken: return ["Name in use","文件名已存在","檔名已存在","同名のファイルがあります","Name vergeben","Nom déjà utilisé","Nombre en uso","Nome em uso","이미 사용 중인 이름"]
+        case .photos: return ["Save to Photos","保存到相册","儲存至相簿","写真に保存","In Fotos sichern","Enregistrer dans Photos","Guardar en Fotos","Salvar em Fotos","사진에 저장"]
+        case .both: return ["My Videos and Photos","作品和相册","作品和相簿","作品と写真","Meine Videos und Fotos","Mes vidéos et Photos","Mis vídeos y Fotos","Meus vídeos e Fotos","내 동영상 및 사진"]
+        case .savedPhotos: return ["Saved to Photos","已保存到相册","已儲存至相簿","写真に保存しました","In Fotos gesichert","Enregistré dans Photos","Guardado en Fotos","Salvo em Fotos","사진에 저장됨"]
+        case .photosDenied: return ["Allow adding to Photos in Settings.","作品已保留，请在设置中允许添加到相册。","作品已保留，請在設定中允許加入相簿。","設定で写真への追加を許可してください。","Zugriff auf Fotos erlauben.","Autorisez l’ajout à Photos.","Permite añadir a Fotos.","Permita adicionar a Fotos.","사진 추가를 허용하세요."]
         case .settings: return ["Settings","设置","設定","設定","Einstellungen","Réglages","Ajustes","Ajustes","설정"]
         }
     }

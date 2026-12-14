@@ -48,7 +48,7 @@ enum Failure: Error { case video, speech, permission, empty, export }
     @Published var phrases = [Phrase]()
     @Published var busy = false
     @Published var error = ""
-    @Published var works = [URL]()
+    @Published var works = [WorkFile]()
     let player = AVPlayer()
     var source: URL?
     @Published var downloading = false
@@ -82,7 +82,7 @@ enum Failure: Error { case video, speech, permission, empty, export }
     }
     var speed = 1.0
     func refresh() {
-        works = ((try? FileManager.default.contentsOfDirectory(at: .documentsDirectory, includingPropertiesForKeys:nil)) ?? []).filter { $0.pathExtension == "mp4" }.sorted { $0.lastPathComponent > $1.lastPathComponent }
+        do { works = try WorkFile.list(in:.documentsDirectory) } catch { self.error = error.localizedDescription }
     }
 
     func recognize(_ url: URL, language: String) async throws {
@@ -192,7 +192,7 @@ enum Failure: Error { case video, speech, permission, empty, export }
         if play { player.play() }
     }
 
-    func save(subtitles: Bool) async throws {
+    func save(subtitles: Bool) async throws -> URL {
         guard let movie = composition, let track = movie.tracks(withMediaType:.video).first,
               let writer = AVAssetExportSession(asset:movie,presetName:AVAssetExportPresetHighestQuality) else { throw Failure.export }
         player.pause()
@@ -237,5 +237,6 @@ enum Failure: Error { case video, speech, permission, empty, export }
             throw writer.error ?? Failure.export
         }
         refresh()
+        return url
     }
 }

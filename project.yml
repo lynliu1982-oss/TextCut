@@ -22,6 +22,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         CFBundleLocalizations: [en, zh-Hans, zh-Hant, ja, de, fr, es, pt, ko]
         UILaunchScreen: {}
+        NSPhotoLibraryAddUsageDescription: 将选中的剪辑视频保存到相册。Save the selected edited video to Photos.
         NSCameraUsageDescription: 拍摄用于文字剪辑的视频 / Record a clip for editing.
         NSMicrophoneUsageDescription: 录制视频中的声音 / Capture audio while filming.
         NSSpeechRecognitionUsageDescription: 在设备上识别视频语音，用于按文字剪辑。Transcribe video speech on this device for editing.

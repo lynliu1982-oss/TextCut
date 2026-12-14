@@ -11,6 +11,14 @@ struct Editor: View {
     @State private var pick: PhotosPickerItem?
     @State private var camera = false
     @State private var gallery = false
+    @State private var photoRequest: URL?
+    func exportVideo(_ photos:Bool) {
+        run {
+            let file = try await studio.save(subtitles:subtitles)
+            photoRequest = photos ? file : nil
+            gallery = true
+        }
+    }
     @State private var subtitles = true
     @State private var rate = 1.0
     @AppStorage("ui") private var choice = ""
@@ -277,7 +285,10 @@ struct Editor: View {
                 }
                 ToolbarItem(placement:.topBarTrailing) {
                     if studio.source != nil {
-                        Button(t(.save)) { run { try await studio.save(subtitles:subtitles); gallery = true } }.disabled(studio.composition == nil || count > 0)
+                        Menu(t(.save)) {
+                            Button(t(.gallery),systemImage:"square.grid.2x2") { exportVideo(false) }
+                            Button(t(.both),systemImage:"photo.on.rectangle") { exportVideo(true) }
+                        }.disabled(studio.composition == nil || count > 0)
                     }
                 }
                 ToolbarItem(placement:.topBarTrailing) {
@@ -313,14 +324,8 @@ struct Editor: View {
         }
         .sheet(item:$editing) { row in captionSheet(row) }
         .sheet(isPresented:$gallery) {
-            NavigationStack {
-                List(studio.works,id:\.self) { url in
-                    NavigationLink(url.lastPathComponent) { Playback(url:url) }
-                }
-                .overlay { if studio.works.isEmpty { Text(t(.noExports)) } }
-                .navigationTitle(t(.gallery))
-                .toolbar { Button(t(.done)) { gallery = false } }
-            }
+            WorksGallery(studio:studio,language:language,photoRequest:$photoRequest)
+                .environment(\.locale, Locale(identifier:language.identifier(preferred:preferred)))
         }
         .alert(t(.notice),isPresented:Binding(get:{ !studio.error.isEmpty },set:{ if !$0 { studio.error = "" } })) {
             Button(t(.ok)) {}
