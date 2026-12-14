@@ -8,6 +8,16 @@ struct Phrase: Identifiable {
     var keep = true
     var pause = false
     var words: [Word] = []
+    var original: String? = nil
+
+    mutating func correct(_ value: String) {
+        let clean = value.split(whereSeparator: { $0.isNewline }).joined(separator:" ")
+            .trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !pause, !clean.isEmpty, clean != text else { return }
+        let source = original ?? text
+        text = clean
+        original = clean == source ? nil : source
+    }
 }
 
 struct Token {
@@ -18,6 +28,21 @@ struct Token {
     }
 
 enum Transcript {
+    static func collect(_ token: Token, into words: inout [Token], length: Double) {
+        var item = token
+        item.substring = token.substring.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !item.substring.isEmpty, item.timestamp.isFinite, item.timestamp < length else { return }
+        item.duration = min(item.duration,length-item.timestamp)
+        if let last = words.last, item.timestamp <= last.timestamp {
+            guard !last.substring.hasSuffix(item.substring) else { return }
+            let i = words.count-1
+            words[i].substring += item.substring
+            words[i].duration = max(last.duration,item.timestamp + item.duration - last.timestamp)
+        } else {
+            words.append(item)
+        }
+    }
+
     private static let punctuation = Set("，,。.!！?？；;…｡．、")
     private static let closing = Set("”’」』】》）)]〉»\"'")
 

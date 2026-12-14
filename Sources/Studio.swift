@@ -102,13 +102,19 @@ enum Failure: Error { case video, speech, permission, empty, export }
         }
         let temp = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".m4a")
         defer { try? FileManager.default.removeItem(at: temp) }
-        guard let audio = AVAssetExportSession(asset:asset,presetName:AVAssetExportPresetAppleM4A) else { throw Failure.video }
-        audio.outputURL = temp
-        audio.outputFileType = .m4a
-        await audio.export()
-        guard audio.status == .completed else { throw audio.error ?? Failure.video }
+        let input: AVAudioFile
+        if let direct = try? AVAudioFile(forReading:url), direct.length > 0,
+           abs(Double(direct.length)/direct.processingFormat.sampleRate-length) < 0.04 {
+            input = direct
+        } else {
+            guard let audio = AVAssetExportSession(asset:asset,presetName:AVAssetExportPresetAppleM4A) else { throw Failure.video }
+            audio.outputURL = temp
+            audio.outputFileType = .m4a
+            await audio.export()
+            guard audio.status == .completed else { throw audio.error ?? Failure.video }
+            input = try AVAudioFile(forReading:temp)
+        }
         let analyzer = SpeechAnalyzer(modules: [transcriber])
-        let input = try AVAudioFile(forReading: temp)
         var words = [Token]()
         try await analyzer.start(inputAudioFile: input, finishAfterFile: true)
         for try await result in transcriber.results where result.isFinal {
@@ -144,12 +150,8 @@ enum Failure: Error { case video, speech, permission, empty, export }
                 batch.append(Token(timestamp:max(0,result.range.start.seconds),
                                    duration:result.range.duration.seconds,substring:String(rich.characters)))
             }
-            for var token in batch {
-                token.substring = token.substring.trimmingCharacters(in:.whitespacesAndNewlines)
-                guard !token.substring.isEmpty, (token.timestamp < length),
-                      token.timestamp > (words.last?.timestamp ?? -1) else { continue }
-                token.duration = min(token.duration,length-token.timestamp)
-                words.append(token)
+            for token in batch {
+                Transcript.collect(token, into:&words, length:length)
             }
         }
         withExtendedLifetime(analyzer) {}

@@ -83,3 +83,19 @@ clauses(["3",".","14","。","好"],["3.14。","好"])
 clauses(["甲！？乙；丙"],["甲！？","乙；","丙"])
 clauses(["你好。  ","下一句"],["你好。","下一句"])
 print("9 punctuation checks passed")
+
+var example = Phrase(start:1.5,end:3.75,text:"天气真号。",keep:false,words:[Word(start:1.5,text:"天气")])
+let oldID = example.id
+example.correct(" 天气真好。 ")
+precondition(example.text=="天气真好。" && example.original=="天气真号。")
+precondition(example.id==oldID && example.start==1.5 && example.end==3.75 && !example.keep && example.words[0].start==1.5)
+example.correct("  ")
+precondition(example.text=="天气真好。")
+example.correct("天气真号。")
+precondition(example.original == nil)
+var joined = [Token]()
+for part in ["你好","世界","。"] {
+    Transcript.collect(Token(timestamp:0,duration:1,substring:part),into:&joined,length:2)
+}
+precondition(joined.count==1 && joined[0].substring=="你好世界。")
+print("Caption correction checks passed")

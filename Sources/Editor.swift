@@ -81,6 +81,51 @@ struct Editor: View {
     }
 
 
+    @State private var editing: Phrase?
+    @State private var draft = ""
+    @FocusState private var typing: Bool
+    private var editLabel: String { t("修改字幕","Edit caption","修改字幕","字幕を編集") }
+
+    func captionSheet(_ row: Phrase) -> some View {
+        NavigationStack {
+            VStack(alignment:.leading,spacing:14) {
+                Text(clock(row.start) + " – " + clock(row.end)).monospacedDigit().foregroundStyle(.secondary)
+                TextEditor(text:$draft)
+                    .focused($typing).font(.title3)
+                    .scrollContentBackground(.hidden).padding(10)
+                    .background(.thinMaterial,in:RoundedRectangle(cornerRadius:14))
+                HStack {
+                    Button(t("恢复识别原文","Restore transcript","還原辨識原文","認識結果に戻す")) { draft = row.original ?? row.text }
+                    Spacer()
+                    Text(t("仅改字幕，不剪视频","Caption only, no cuts","只改字幕，不剪影片","字幕のみ変更")).font(.caption).foregroundStyle(.secondary)
+                }
+            }.padding()
+            .navigationTitle(editLabel).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement:.cancellationAction) {
+                    Button(t("取消","Cancel","取消","キャンセル")) { editing = nil }
+                }
+                ToolbarItem(placement:.confirmationAction) {
+                    Button(t("保存","Save","儲存","保存")) {
+                        defer { editing = nil }
+                        guard let i = studio.phrases.firstIndex(where: { $0.id == row.id }) else { return }
+                        var rows = studio.phrases
+                        rows[i].correct(draft)
+                        guard rows[i].text != row.text else { return }
+                        history.append(studio.phrases)
+                        if history.count > 50 { history.removeFirst() }
+                        future = []
+                        studio.phrases = rows
+                        if let j = studio.ids.firstIndex(of:row.id) { studio.captions[j].text = rows[i].text }
+                        if !rows[i].text.localizedCaseInsensitiveContains(query) { query = "" }
+                    }.disabled(draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }.onAppear { typing = true }
+        .presentationDetents([.medium,.large])
+        .interactiveDismissDisabled(draft != row.text)
+    }
+
     @State private var history = [[Phrase]]()
     @State private var future = [[Phrase]]()
     @State private var query = ""
@@ -142,7 +187,11 @@ struct Editor: View {
                     if let i = studio.ids.firstIndex(of:row.id) { studio.seek(studio.captions[i].start); studio.player.play() }
                 }
                 .contextMenu {
-                    if row.words.count > 1 {
+                    if row.original != nil {
+                        Button(t("先恢复原文再按词剪辑","Restore transcript before word cuts","先還原原文再剪詞","単語編集には原文を復元")) {
+                            studio.player.pause(); draft = row.text; editing = row
+                        }
+                    } else if row.words.count > 1 {
                         ForEach(row.words.indices,id:\.self) { index in
                             Button(t("删除 ","Remove ","刪除 ","削除 ") + row.words[index].text) {
                                 guard let i = studio.phrases.firstIndex(where:{$0.id == row.id}) else { return }
@@ -158,6 +207,17 @@ struct Editor: View {
                         }
                     }
                 }
+            if !row.pause {
+                Button {
+                    studio.player.pause()
+                    draft = row.text
+                    editing = row
+                } label: {
+                    Image(systemName:row.original == nil ? "pencil" : "pencil.circle.fill")
+                        .foregroundStyle(row.original == nil ? Color.secondary : Color.indigo)
+                        .frame(width:44,height:44).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel(editLabel)
+            }
         }.padding(.horizontal,10).background(studio.active == row.id ? Color.white.opacity(0.10) : .clear)
     }
     var transcript: some View {
@@ -253,6 +313,7 @@ struct Editor: View {
                 if let result { run { try await open(result.get()) } }
             }.ignoresSafeArea()
         }
+        .sheet(item:$editing) { row in captionSheet(row) }
         .sheet(isPresented:$gallery) {
             NavigationStack {
                 List(studio.works,id:\.self) { url in
