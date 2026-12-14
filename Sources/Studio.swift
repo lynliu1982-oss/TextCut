@@ -156,7 +156,7 @@ struct Phrase: Identifiable {
             }
             for var token in batch {
                 token.substring = token.substring.trimmingCharacters(in:.whitespacesAndNewlines)
-                guard !token.substring.isEmpty, token.timestamp < length,
+                guard !token.substring.isEmpty, (token.timestamp < length),
                       token.timestamp > (words.last?.timestamp ?? -1) else { continue }
                 token.duration = min(token.duration,length-token.timestamp)
                 words.append(token)
