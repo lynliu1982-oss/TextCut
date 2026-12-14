@@ -44,16 +44,6 @@ struct Camera: UIViewControllerRepresentable {
 }
 
 enum Failure: Error { case video, speech, permission, empty, export }
-struct Word { let start: Double; let text: String }
-struct Phrase: Identifiable {
-    let id = UUID()
-    var start, end: Double
-    var text: String
-    var keep = true
-    var pause = false
-    var words: [Word] = []
-}
-
 @MainActor final class Studio: ObservableObject {
     @Published var phrases = [Phrase]()
     @Published var busy = false
@@ -62,11 +52,6 @@ struct Phrase: Identifiable {
     let player = AVPlayer()
     var source: URL?
     @Published var downloading = false
-    private struct Token {
-        let timestamp: Double
-        var duration: Double
-        var substring: String
-    }
     var composition: AVMutableComposition?
     var captions = [Phrase]()
     var ids = [UUID]()
@@ -163,32 +148,7 @@ struct Phrase: Identifiable {
             }
         }
         withExtendedLifetime(analyzer) {}
-        var rows = [Phrase]()
-        var parts = [Word]()
-        var line = "", start = 0.0
-        for (i,w) in words.enumerated() {
-            let next = i+1 < words.count ? words[i+1].timestamp : length
-            let stop = min(next,w.timestamp + w.duration)
-            if i == 0 && w.timestamp > 0.6 {
-                rows.append(Phrase(start:0,end:w.timestamp,text:"",pause:true))
-                start = w.timestamp
-            }
-            parts.append(Word(start:w.timestamp,text:w.substring))
-            if line.last?.isASCII == true && w.substring.first?.isLetter == true { line += " " }
-            line += w.substring
-            let boundary = i == words.count-1 || next-stop > 0.48 || line.count > 30 || "。！？.!?".contains(line.last ?? " ")
-            if boundary {
-                let gap = next-stop > 0.6
-                let end = gap ? stop : (i == words.count-1 ? length : min(length,next,(next+stop)/2))
-                if end > start {
-                    rows.append(Phrase(start:start,end:end,text:line,words:parts))
-                    parts = []
-                    if gap { rows.append(Phrase(start:end,end:next,text:"",pause:true)) }
-                    line = ""
-                    start = gap ? next : end
-                }
-            }
-        }
+        let rows = Transcript.rows(words, length:length, english:selected.language.languageCode?.identifier == "en")
         guard !rows.isEmpty else { throw Failure.empty }
         let previous = source
         source = url

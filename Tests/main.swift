@@ -38,3 +38,27 @@ unified("ja","zh-CN",.japanese,"ja_JP")
 unified("zh-HK","en-US",.cantonese,"zh_HK")
 unified("zh-TW","en-US",.taiwan,"zh_TW")
 print("10 unified language checks passed")
+
+func segment(_ script: String) -> [Phrase] {
+    let tokens = script.split(separator:" ").enumerated().map {
+        Token(timestamp:Double($0.offset)*0.5,duration:0.4,substring:String($0.element))
+    }
+    let length = Double(tokens.count)*0.5
+    let rows = Transcript.rows(tokens,length:length,english:true)
+    precondition(rows.first?.start == 0 && rows.last?.end == length)
+    for (a,b) in zip(rows,rows.dropFirst()) { precondition(a.end == b.start) }
+    precondition(rows.flatMap { $0.words.map { $0.start } } == tokens.map { $0.timestamp })
+    precondition(rows.map { $0.text }.joined(separator:" ") == script)
+    return rows
+}
+for phrase in ["the story I hear,", "the stories I hear,"] {
+    let clauses = ["The place I visit,",phrase,"and the people I met along the way."]
+    precondition(segment(clauses.joined(separator:" ")).map { $0.text } == clauses)
+}
+precondition(segment("I always love the recording every life.").count == 1)
+let longRows = segment("The walk through the city was beautiful and we watched the sun go down along the way.")
+precondition(longRows.count == 2 && longRows.allSatisfy { $0.words.count >= 3 })
+let paused = Transcript.rows([Token(timestamp:0,duration:1,substring:"Hello,"),
+                              Token(timestamp:2,duration:1,substring:"world.")],length:3,english:true)
+precondition(paused.count == 3 && paused[1].pause && paused[1].start == 1 && paused[1].end == 2)
+print("Transcript segmentation checks passed")
