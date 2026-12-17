@@ -181,3 +181,26 @@ enum Transcript {
         return rows
     }
 }
+
+struct CutSelection {
+    let pending: Int
+    let total: Int
+    init(_ rows: [Phrase]) {
+        pending = rows.filter { !$0.keep }.count
+        total = rows.count
+    }
+    var canDelete: Bool { pending > 0 && pending < total }
+    var canSave: Bool { pending == 0 && total > 0 }
+    var deleteFraction: Double { pending == 0 ? 0.39 : 0.59 }
+}
+
+struct CaptionSearch {
+    var draft = ""
+    private(set) var keyword = ""
+    mutating func submit() {
+        keyword = draft.trimmingCharacters(in:.whitespacesAndNewlines)
+    }
+    func matches(_ row: Phrase) -> Bool {
+        keyword.isEmpty || row.text.localizedCaseInsensitiveContains(keyword)
+    }
+}

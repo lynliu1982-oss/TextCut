@@ -146,3 +146,27 @@ func testWorkFiles() throws {
 }
 try testWorkFiles()
 print("Gallery tests passed")
+
+func checkCutActions() {
+    var rows = [Phrase(start:0,end:1,text:"First"), Phrase(start:1,end:2,text:"第二句")]
+    var search = CaptionSearch()
+    search.draft = " FIRST "
+    precondition(rows.filter(search.matches).count == 2)
+    search.submit()
+    precondition(rows.filter(search.matches).map(\.text) == ["First"])
+    let initial = CutSelection(rows)
+    precondition(initial.canSave && !initial.canDelete && initial.deleteFraction < 0.5)
+    rows[0].keep = false
+    search.draft = "第二"
+    search.submit()
+    let selected = CutSelection(rows)
+    precondition(rows.filter(search.matches).count == 1 && selected.pending == 1)
+    precondition(selected.canDelete && !selected.canSave && selected.deleteFraction > 0.5)
+    rows[1].keep = false
+    precondition(!CutSelection(rows).canDelete && !CutSelection(rows).canSave)
+    rows[1].keep = true
+    let saved = CutSelection(rows.filter { $0.keep })
+    precondition(saved.canSave && saved.deleteFraction == initial.deleteFraction)
+}
+checkCutActions()
+print("Editor search and action checks passed")

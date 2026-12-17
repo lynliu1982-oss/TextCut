@@ -77,11 +77,6 @@ struct Editor: View {
                 Text("Português").tag("pt")
                 Text("한국어").tag("ko")
             }
-            if let url = studio.source {
-                Button(t(.retranscribe)) {
-                    run { try await studio.recognize(url,language:identifier); history = []; future = [] }
-                }
-            }
         } label: { Image(systemName:"globe") }
     }
 
@@ -122,7 +117,7 @@ struct Editor: View {
                         future = []
                         studio.phrases = rows
                         if let j = studio.ids.firstIndex(of:row.id) { studio.captions[j].text = rows[i].text }
-                        if !rows[i].text.localizedCaseInsensitiveContains(query) { query = "" }
+                        if !filter.matches(rows[i]) { filter = CaptionSearch() }
                     }.disabled(draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                 }
             }
@@ -133,10 +128,11 @@ struct Editor: View {
 
     @State private var history = [[Phrase]]()
     @State private var future = [[Phrase]]()
-    @State private var query = ""
+    @State private var filter = CaptionSearch()
+    @FocusState private var searchFocus: Bool
     @State private var search = false
     @State private var fullscreen = false
-    var count: Int { studio.phrases.filter { !$0.keep }.count }
+    var selection: CutSelection { CutSelection(studio.phrases) }
     func change(_ rows:[Phrase], record:Bool = true) {
         if record {
             history.append(studio.phrases)
@@ -182,11 +178,15 @@ struct Editor: View {
                 guard let i = rows.firstIndex(where:{$0.id == row.id}) else { return }
                 rows[i].keep.toggle()
                 change(rows)
-            } label: { Image(systemName:row.keep ? "circle":"checkmark.circle.fill").font(.title3).frame(width:36,height:44) }
+            } label: { Image(systemName:row.keep ? "circle":"xmark.circle.fill")
+                    .foregroundStyle(row.keep ? Color.secondary : Color.red)
+                    .font(.title3).frame(width:40,height:44) }
+                .accessibilityLabel(t(.delete) + " " + row.text)
+                .accessibilityAddTraits(row.keep ? [] : .isSelected)
             Text(clock(row.start)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             Text(row.pause ? t(.pause) + String(format:"%.2f s",row.end-row.start) : row.text)
                 .strikethrough(!row.keep)
-                .foregroundStyle(row.keep ? (row.pause ? Color.gray : .white) : .indigo)
+                .foregroundStyle(row.keep ? (row.pause ? Color.gray : .white) : .red)
                 .frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
                 .onTapGesture {
                     if let i = studio.ids.firstIndex(of:row.id) { studio.seek(studio.captions[i].start); studio.player.play() }
@@ -229,37 +229,110 @@ struct Editor: View {
         ScrollViewReader { reader in
             ScrollView {
                 LazyVStack(spacing:2) {
-                    ForEach(studio.phrases.filter { query.isEmpty || $0.text.localizedCaseInsensitiveContains(query) }) { row in
+                    ForEach(studio.phrases.filter(filter.matches)) { row in
                         line(row).id(row.id)
                     }
                 }
-            }.onChange(of:studio.active) { _,id in
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .overlay {
+                if !filter.keyword.isEmpty && !studio.phrases.contains(where:filter.matches) {
+                    ContentUnavailableView.search(text:filter.keyword)
+                }
+            }
+            .onChange(of:studio.active) { _,id in
                 if let id, studio.playing { withAnimation { reader.scrollTo(id,anchor:.center) } }
             }
         }
     }
+    func closeSearch() {
+        searchFocus = false
+        filter = CaptionSearch()
+        search = false
+    }
+
+    func submitSearch() {
+        filter.submit()
+        searchFocus = false
+    }
+
+    var searchBar: some View {
+        HStack(spacing:6) {
+            if search {
+                HStack {
+                    TextField(t(.search),text:$filter.draft)
+                        .focused($searchFocus).submitLabel(.search)
+                        .autocorrectionDisabled().textInputAutocapitalization(.never)
+                        .onSubmit { submitSearch() }
+                        .onAppear { searchFocus = true }
+                    Button { closeSearch() } label: {
+                        Image(systemName:"xmark.circle.fill").foregroundStyle(.secondary)
+                            .frame(width:36,height:38)
+                    }.accessibilityLabel(t(.cancel))
+                }.padding(.leading,12).background(.thinMaterial,in:Capsule())
+            } else {
+                Text(t(.hold)).font(.caption).foregroundStyle(.secondary)
+                Spacer()
+            }
+            Button {
+                if search { submitSearch() } else { search = true }
+            } label: {
+                Image(systemName:search ? "arrow.right" : "magnifyingglass")
+                    .font(.body.weight(.semibold)).frame(width:44,height:44)
+                    .foregroundStyle(.white)
+                    .background(search ? Color.indigo : Color.clear,in:Circle())
+            }.accessibilityLabel(t(.search))
+        }.padding(.horizontal,12)
+    }
+
+    func actionLabel(_ title:String, icon:String, active:Bool) -> some View {
+        HStack(spacing:6) {
+            Image(systemName:icon)
+            Text(title).lineLimit(1).minimumScaleFactor(0.66)
+        }.font(.subheadline.weight(.semibold))
+            .foregroundStyle(active ? Color.white : Color.secondary)
+            .padding(.horizontal,8)
+            .frame(maxWidth:.infinity,minHeight:50)
+            .background(active ? Color.indigo : Color(white:0.17),in:RoundedRectangle(cornerRadius:15))
+            .contentShape(Rectangle())
+    }
+
+    var actions: some View {
+        let state = selection
+        let saveEnabled = state.canSave && studio.composition != nil
+        let deleteTitle = t(.delete) + (state.pending > 0 ? " (\(state.pending))" : "")
+        return GeometryReader { proxy in
+            HStack(spacing:10) {
+                Button {
+                    closeSearch()
+                    change(studio.phrases.filter { $0.keep })
+                } label: {
+                    actionLabel(deleteTitle,icon:"trash",active:state.canDelete)
+                }
+                .frame(width:max(0,proxy.size.width-10)*CGFloat(state.deleteFraction))
+                .disabled(!state.canDelete)
+                Menu {
+                    Button(t(.gallery),systemImage:"square.grid.2x2") { exportVideo(false) }
+                    Button(t(.both),systemImage:"photo.on.rectangle") { exportVideo(true) }
+                } label: {
+                    actionLabel(t(.save),icon:"square.and.arrow.down",active:saveEnabled)
+                }.disabled(!saveEnabled)
+            }.buttonStyle(.plain)
+                .animation(.easeInOut(duration:0.2),value:state.pending > 0)
+        }.frame(height:50).padding(.horizontal,16).padding(.bottom,6)
+    }
+
     var timeline: some View {
         VStack(spacing:4) {
-            preview.frame(height:search ? 105 : 196)
+            preview.frame(height:searchFocus ? 105 : 196)
                 .overlay(alignment:.bottomTrailing) {
                     Button { subtitles.toggle() } label: { Image(systemName:subtitles ? "captions.bubble.fill":"captions.bubble") }.padding()
                 }
             Slider(value:Binding(get:{min(studio.position,studio.duration)},set:{studio.seek($0)}),in:0...max(0.01,studio.duration)).padding(.horizontal)
             controls
-            HStack {
-                Text(t(.hold))
-                Spacer()
-                Button(t(.clear)) { change(studio.phrases.map { var p = $0; p.keep = true; return p }) }.disabled(count == 0)
-            }.font(.caption).padding(.horizontal)
-            if search { TextField(t(.search),text:$query).textFieldStyle(.roundedBorder).padding(.horizontal) }
+            searchBar
             transcript
-            HStack {
-                Button { change(studio.phrases.filter{$0.keep}) } label: {
-                    Label(t(.delete) + " (\(count))",systemImage:"trash").frame(maxWidth:.infinity)
-                }.buttonStyle(.borderedProminent).disabled(count == 0 || count == studio.phrases.count)
-                Button { search.toggle(); query = "" } label: { Image(systemName:"magnifyingglass") }.buttonStyle(.bordered)
-                settings
-            }.controlSize(.large).padding(.horizontal)
+            actions
         }.fullScreenCover(isPresented:$fullscreen) {
             VideoPlayer(player:studio.player).overlay(alignment:.topLeading) { Button(t(.back)) { fullscreen = false }.padding() }
         }
@@ -277,18 +350,20 @@ struct Editor: View {
                 else { Text(t(.replace)).font(.caption).foregroundStyle(.secondary).padding() }
             }
             .navigationTitle(t(.name)).navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleMenu {
+                if let url = studio.source {
+                    Button(t(.retranscribe)) {
+                        run {
+                            try await studio.recognize(url,language:identifier)
+                            history = []; future = []; closeSearch()
+                        }
+                    }
+                }
+            }
             .toolbar {
                 ToolbarItem(placement:.topBarLeading) {
                     if studio.source == nil { settings } else {
-                        Button { studio.player.pause(); studio.player.replaceCurrentItem(with:nil); if let url = studio.source { try? FileManager.default.removeItem(at:url) }; studio.source = nil; studio.phrases = []; history = []; future = []; query = ""; search = false } label: { Image(systemName:"xmark") }
-                    }
-                }
-                ToolbarItem(placement:.topBarTrailing) {
-                    if studio.source != nil {
-                        Menu(t(.save)) {
-                            Button(t(.gallery),systemImage:"square.grid.2x2") { exportVideo(false) }
-                            Button(t(.both),systemImage:"photo.on.rectangle") { exportVideo(true) }
-                        }.disabled(studio.composition == nil || count > 0)
+                        Button { studio.player.pause(); studio.player.replaceCurrentItem(with:nil); if let url = studio.source { try? FileManager.default.removeItem(at:url) }; studio.source = nil; studio.phrases = []; history = []; future = []; closeSearch() } label: { Image(systemName:"xmark") }
                     }
                 }
                 ToolbarItem(placement:.topBarTrailing) {

@@ -63,7 +63,7 @@ enum AppLanguage: String, CaseIterable {
 }
 
 enum UIString: CaseIterable {
-    case permissions, video, empty, unsupported, importMovie, record, language, system, retranscribe, editCaption, restore, onlyCaption, cancel, save, speed, pause, restoreFirst, remove, hold, clear, search, delete, back, title, instructions, replace, name, gallery, download, processing, noExports, done, notice, ok, settings, rename, invalidName, taken, photos, both, savedPhotos, photosDenied
+    case permissions, video, empty, unsupported, importMovie, record, language, system, retranscribe, editCaption, restore, onlyCaption, cancel, save, speed, pause, restoreFirst, remove, hold, search, delete, back, title, instructions, replace, name, gallery, download, processing, noExports, done, notice, ok, settings, rename, invalidName, taken, photos, both, savedPhotos, photosDenied
     func text(_ language: AppLanguage) -> String {
         let index: Int
         switch language {
@@ -100,7 +100,6 @@ enum UIString: CaseIterable {
         case .restoreFirst: return ["Restore transcript before word cuts","先恢复原文再按词剪辑","先還原原文再剪詞","単語編集には原文を復元","Vor dem Schneiden einzelner Wörter Originaltext wiederherstellen","Rétablir le texte avant de couper un mot","Restaura el texto antes de cortar palabras","Restaure o texto antes de cortar palavras","단어를 자르려면 원문을 먼저 복원하세요"]
         case .remove: return ["Remove ","删除 ","刪除 ","削除 ","Entfernen: ","Supprimer : ","Eliminar: ","Remover: ","삭제: "]
         case .hold: return ["Hold text to remove a word","长按文字删词","長按文字刪詞","長押しで単語を削除","Zum Löschen Wort gedrückt halten","Appui long pour retirer un mot","Mantén pulsado para quitar una palabra","Toque e segure para remover uma palavra","길게 눌러 단어 삭제"]
-        case .clear: return ["Clear","清除选中","清除選取","選択を解除","Abwählen","Désélectionner","Desmarcar","Desmarcar","선택 해제"]
         case .search: return ["Search","搜索","搜尋","検索","Suchen","Rechercher","Buscar","Buscar","검색"]
         case .delete: return ["Delete","确认删除","確認刪除","削除を確定","Löschen","Supprimer","Eliminar","Excluir","삭제"]
         case .back: return ["Back","返回","返回","戻る","Zurück","Retour","Volver","Voltar","뒤로"]
