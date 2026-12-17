@@ -304,3 +304,7 @@ struct CaptionSearch {
         keyword.isEmpty || row.text.localizedCaseInsensitiveContains(keyword)
     }
 }
+
+enum PlaybackRates {
+    static let values = (2...8).map { Double($0) / 4 }
+}

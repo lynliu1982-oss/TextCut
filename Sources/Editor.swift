@@ -157,7 +157,7 @@ struct Editor: View {
         HStack(spacing:16) {
             Text(clock(studio.duration)).monospacedDigit()
             Picker(t(.speed),selection:$rate) {
-                ForEach([0.5,1,1.5,2],id:\.self) { n in Text(String(format:"%g×",n)).tag(n) }
+                ForEach(PlaybackRates.values,id:\.self) { n in Text(String(format:"%g×",n)).tag(n) }
             }
             Spacer()
             Button { studio.toggle() } label: { Image(systemName:studio.playing ? "pause.fill":"play.fill") }

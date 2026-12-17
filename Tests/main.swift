@@ -198,3 +198,6 @@ precondition(indicator.selectionSymbol == "xmark.circle")
 indicator.keep = false
 precondition(indicator.selectionSymbol == "xmark.circle.fill")
 print("Selection symbol checks passed")
+
+precondition(PlaybackRates.values == [0.5,0.75,1.0,1.25,1.5,1.75,2.0])
+print("Seven playback rates passed")
