@@ -306,5 +306,11 @@ struct CaptionSearch {
 }
 
 enum PlaybackRates {
-    static let values = (2...8).map { Double($0) / 4 }
+    static let ticks = 5...20
+    static func value(_ tick: Double) -> Double {
+        min(20, max(5, tick.rounded())) / 10
+    }
+    static func position(_ time:Double, from old:Double, to new:Double) -> Double {
+        time * old / new
+    }
 }

@@ -199,5 +199,9 @@ indicator.keep = false
 precondition(indicator.selectionSymbol == "xmark.circle.fill")
 print("Selection symbol checks passed")
 
-precondition(PlaybackRates.values == [0.5,0.75,1.0,1.25,1.5,1.75,2.0])
-print("Seven playback rates passed")
+let rates = PlaybackRates.ticks.map { PlaybackRates.value(Double($0)) }
+precondition(rates.count == 16 && rates.first == 0.5 && rates.last == 2)
+for (a,b) in zip(rates,rates.dropFirst()) { precondition(abs(b-a-0.1)<0.000001) }
+precondition(PlaybackRates.value(12.999999) == 1.3)
+precondition(PlaybackRates.position(12,from:1,to:1.5) == 8)
+print("Speed slider tests passed")

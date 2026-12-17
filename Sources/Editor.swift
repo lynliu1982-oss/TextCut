@@ -20,7 +20,47 @@ struct Editor: View {
         }
     }
     @State private var subtitles = true
-    @State private var rate = 1.0
+    @State private var speedTick = 10.0
+    @State private var showSpeed = false
+    @State private var draggingSpeed = false
+    private var speedLabel: String { String(format:"%.1f×", PlaybackRates.value(speedTick)) }
+
+    func applySpeed() {
+        let next = PlaybackRates.value(speedTick)
+        let old = studio.speed
+        guard old != next else { return }
+        let resume = studio.player.rate > 0
+        let rawTime = studio.player.currentTime().seconds
+        let position = PlaybackRates.position(rawTime.isFinite ? rawTime : studio.position,from:old,to:next)
+        studio.speed = next
+        do {
+            try studio.rebuild(play:false)
+            studio.seek(min(max(0,position),studio.duration))
+            if resume { studio.player.play() }
+        } catch {
+            studio.speed = old
+            speedTick = (old * 10).rounded()
+            try? studio.rebuild(play:false)
+            studio.error = error.localizedDescription
+        }
+    }
+
+    var speedBar: some View {
+        HStack(spacing:10) {
+            Text("0.5×")
+            Slider(value:$speedTick, in:5...20, step:1, onEditingChanged: { editing in
+                draggingSpeed = editing
+                if !editing { applySpeed() }
+            })
+            .accessibilityLabel(t(.speed)).accessibilityValue(speedLabel)
+            Text("2.0×")
+        }
+        .font(.caption.monospacedDigit())
+        .padding(.horizontal,14).padding(.vertical,6)
+        .background(Color(white:0.12),in:RoundedRectangle(cornerRadius:14))
+        .padding(.horizontal,16)
+        .onDisappear { draggingSpeed = false; applySpeed() }
+    }
     @AppStorage("ui") private var choice = ""
     @Environment(\.scenePhase) private var phase
     @State private var preferred = Locale.preferredLanguages
@@ -156,9 +196,16 @@ struct Editor: View {
     var controls: some View {
         HStack(spacing:16) {
             Text(clock(studio.duration)).monospacedDigit()
-            Picker(t(.speed),selection:$rate) {
-                ForEach(PlaybackRates.values,id:\.self) { n in Text(String(format:"%g×",n)).tag(n) }
-            }
+            Button {
+                withAnimation(.easeInOut(duration:0.18)) { showSpeed.toggle() }
+            } label: {
+                HStack(spacing:4) {
+                    Text(speedLabel).monospacedDigit()
+                    Image(systemName:showSpeed ? "chevron.up" : "chevron.down").font(.caption2)
+                }.foregroundStyle(showSpeed ? Color.white : Color.indigo)
+                    .padding(.horizontal,9).frame(height:32)
+                    .background(Color.indigo.opacity(showSpeed ? 1 : 0.12),in:Capsule())
+            }.accessibilityLabel(t(.speed)).accessibilityValue(speedLabel)
             Spacer()
             Button { studio.toggle() } label: { Image(systemName:studio.playing ? "pause.fill":"play.fill") }
             Spacer()
@@ -322,6 +369,7 @@ struct Editor: View {
                 }
             Slider(value:Binding(get:{min(studio.position,studio.duration)},set:{studio.seek($0)}),in:0...max(0.01,studio.duration)).padding(.horizontal)
             controls
+            if showSpeed { speedBar }
             searchBar
             transcript
             actions
@@ -355,7 +403,7 @@ struct Editor: View {
             .toolbar {
                 ToolbarItem(placement:.topBarLeading) {
                     if studio.source == nil { settings } else {
-                        Button { studio.player.pause(); studio.player.replaceCurrentItem(with:nil); if let url = studio.source { try? FileManager.default.removeItem(at:url) }; studio.source = nil; studio.phrases = []; history = []; future = []; closeSearch() } label: { Image(systemName:"xmark") }
+                        Button { studio.player.pause(); studio.player.replaceCurrentItem(with:nil); if let url = studio.source { try? FileManager.default.removeItem(at:url) }; showSpeed = false; studio.source = nil; studio.phrases = []; history = []; future = []; closeSearch() } label: { Image(systemName:"xmark") }
                     }
                 }
                 ToolbarItem(placement:.topBarTrailing) {
@@ -379,9 +427,8 @@ struct Editor: View {
                 try await open(file)
             }
         }
-        .onChange(of:rate) { _,value in
-            studio.speed = value
-            do { try studio.rebuild() } catch { studio.error = error.localizedDescription }
+        .onChange(of:speedTick) { _,_ in
+            if !draggingSpeed { applySpeed() }
         }
         .fullScreenCover(isPresented:$camera) {
             Camera { result in
