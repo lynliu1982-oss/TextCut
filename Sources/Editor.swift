@@ -179,14 +179,14 @@ struct Editor: View {
                 rows[i].keep.toggle()
                 change(rows)
             } label: { Image(systemName:row.keep ? "circle":"xmark.circle.fill")
-                    .foregroundStyle(row.keep ? Color.secondary : Color.red)
+                    .foregroundStyle(row.keep ? Color.secondary : Color.indigo)
                     .font(.title3).frame(width:40,height:44) }
                 .accessibilityLabel(t(.delete) + " " + row.text)
                 .accessibilityAddTraits(row.keep ? [] : .isSelected)
             Text(clock(row.start)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             Text(row.pause ? t(.pause) + String(format:"%.2f s",row.end-row.start) : row.text)
                 .strikethrough(!row.keep)
-                .foregroundStyle(row.keep ? (row.pause ? Color.gray : .white) : .red)
+                .foregroundStyle(row.keep ? (row.pause ? Color.gray : .white) : .indigo)
                 .frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
                 .onTapGesture {
                     if let i = studio.ids.firstIndex(of:row.id) { studio.seek(studio.captions[i].start); studio.player.play() }
