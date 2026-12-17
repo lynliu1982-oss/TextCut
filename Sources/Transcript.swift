@@ -365,3 +365,20 @@ enum PlaybackRates {
         time * old / new
     }
 }
+
+struct PauseSelection {
+    let count: Int
+    let allMarked: Bool
+    init(_ rows: [Phrase]) {
+        let pauses = rows.filter { $0.pause }
+        count = pauses.count
+        allMarked = !pauses.isEmpty && pauses.allSatisfy { !$0.keep }
+    }
+    func toggled(_ rows: [Phrase]) -> [Phrase] {
+        var updated = rows
+        for i in updated.indices where updated[i].pause {
+            updated[i].keep = allMarked
+        }
+        return updated
+    }
+}

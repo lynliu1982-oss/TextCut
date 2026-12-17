@@ -322,7 +322,25 @@ struct Editor: View {
                     }.accessibilityLabel(t(.cancel))
                 }.padding(.leading,12).background(.thinMaterial,in:Capsule())
             } else {
-                Text(t(.hold)).font(.caption).foregroundStyle(.white)
+                let pauses = PauseSelection(studio.phrases)
+                Button {
+                    change(pauses.toggled(studio.phrases))
+                } label: {
+                    HStack(spacing:6) {
+                        Image(systemName:pauses.allMarked ? "checkmark" : "waveform")
+                        Text(t(.selectPauses) + " (\(pauses.count))")
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal,13).frame(height:34)
+                    .background(pauses.allMarked ? Color.indigo : Color(white:0.18),in:Capsule())
+                    .frame(minHeight:44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(pauses.count == 0)
+                .opacity(pauses.count == 0 ? 0.45 : 1)
+                .accessibilityAddTraits(pauses.allMarked ? .isSelected : [])
                 Spacer()
             }
             Button {

@@ -240,3 +240,24 @@ func verifyWordSelection() {
 }
 verifyWordSelection()
 print("Word picker checks passed")
+
+func checkPauseSelection() {
+    var text = Phrase(start:0,end:2,text:"Hello world")
+    text.marked = Set(0..<5)
+    let rows = [text, Phrase(start:2,end:3,text:"",pause:true),
+                Phrase(start:3,end:4,text:"Bye",keep:false),
+                Phrase(start:4,end:5,text:"",keep:false,pause:true)]
+    let initial = PauseSelection(rows)
+    precondition(initial.count == 2 && !initial.allMarked)
+    let all = initial.toggled(rows)
+    precondition(PauseSelection(all).allMarked && !all[1].keep && !all[3].keep)
+    precondition(all[0].marked == text.marked && !all[2].keep)
+    let cleared = PauseSelection(all).toggled(all)
+    precondition(cleared[1].keep && cleared[3].keep && !cleared[2].keep && cleared[0].marked == text.marked)
+    precondition(CutSelection(all).pending == 4 && CutSelection(cleared).pending == 2)
+    let remaining = all.compactMap { $0.confirmed() }
+    precondition(remaining.count == 1 && remaining[0].visibleText == "world")
+    precondition(PauseSelection(remaining).count == 0 && !PauseSelection(remaining).allMarked)
+}
+checkPauseSelection()
+print("Pause selection checks passed")
