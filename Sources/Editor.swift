@@ -2,6 +2,22 @@ import SwiftUI
 import PhotosUI
 import AVKit
 
+enum CutPalette {
+    static let canvas = Color(red:0.945,green:0.949,blue:0.961)
+    static let muted = Color(red:0.877,green:0.885,blue:0.91)
+    static let ink = Color(red:0.14,green:0.15,blue:0.20)
+    static let focus = Color(red:0.88,green:0.89,blue:0.99)
+}
+
+extension View {
+    func cutCanvas() -> some View {
+        self.frame(maxWidth:.infinity,maxHeight:.infinity)
+            .background(CutPalette.canvas.ignoresSafeArea())
+            .toolbarBackground(CutPalette.canvas,for:.navigationBar)
+            .toolbarBackground(.visible,for:.navigationBar)
+    }
+}
+
 @main struct TextCutApp: App {
     var body: some Scene { WindowGroup { Editor() } }
 }
@@ -60,7 +76,7 @@ struct Editor: View {
         }
         .font(.caption.monospacedDigit())
         .padding(.horizontal,14).padding(.vertical,6)
-        .background(Color(white:0.12),in:RoundedRectangle(cornerRadius:14))
+        .background(Color.white,in:RoundedRectangle(cornerRadius:14))
         .padding(.horizontal,16)
         .onDisappear { draggingSpeed = false; applySpeed() }
     }
@@ -136,13 +152,14 @@ struct Editor: View {
                 TextEditor(text:$draft)
                     .focused($typing).font(.title3)
                     .scrollContentBackground(.hidden).padding(10)
-                    .background(.thinMaterial,in:RoundedRectangle(cornerRadius:14))
+                    .background(Color.white,in:RoundedRectangle(cornerRadius:14))
                 HStack {
                     Button(t(.restore)) { draft = row.original ?? row.text }
                     Spacer()
                     Text(t(.onlyCaption)).font(.caption).foregroundStyle(.secondary)
                 }
             }.padding()
+            .cutCanvas()
             .navigationTitle(editLabel).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) {
@@ -192,7 +209,7 @@ struct Editor: View {
         ZStack(alignment:.bottom) {
             Surface(player:studio.player).onTapGesture { studio.toggle() }
             if subtitles, let id = studio.active, let row = studio.phrases.first(where:{$0.id == id}), !row.pause {
-                Text(row.visibleText).font(.caption.bold()).shadow(radius:2).padding(4).background(.black.opacity(0.42)).padding(.bottom,16).allowsHitTesting(false)
+                Text(row.visibleText).font(.caption.bold()).foregroundStyle(.white).shadow(radius:2).padding(4).background(.black.opacity(0.42)).padding(.bottom,16).allowsHitTesting(false)
             }
         }
     }
@@ -254,7 +271,7 @@ struct Editor: View {
             }.buttonStyle(.plain).accessibilityLabel(Text(clock(row.start)))
             if row.pause {
                 Text(t(.pause) + String(format:"%.2f s",row.end-row.start))
-                    .strikethrough(!row.keep).foregroundStyle(row.keep ? Color.gray : .indigo)
+                    .strikethrough(!row.keep).foregroundStyle(row.keep ? Color.secondary : .indigo)
                     .frame(maxWidth:.infinity,alignment:.leading)
                     .onTapGesture { playRow(row) }
             } else {
@@ -277,7 +294,7 @@ struct Editor: View {
                         .frame(width:44,height:44).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(editLabel).disabled(!row.marked.isEmpty)
             }
-        }.padding(.horizontal,10).background(studio.active == row.id ? Color.white.opacity(0.10) : .clear)
+        }.padding(.horizontal,10).background(studio.active == row.id ? CutPalette.focus : .clear)
     }
     var transcript: some View {
         ScrollViewReader { reader in
@@ -323,7 +340,7 @@ struct Editor: View {
                         Image(systemName:"xmark.circle.fill").foregroundStyle(.secondary)
                             .frame(width:36,height:38)
                     }.accessibilityLabel(t(.cancel))
-                }.padding(.leading,12).background(.thinMaterial,in:Capsule())
+                }.padding(.leading,12).background(Color.white,in:Capsule())
             } else {
                 let pauses = PauseSelection(studio.phrases)
                 Button {
@@ -335,9 +352,9 @@ struct Editor: View {
                             .lineLimit(1).minimumScaleFactor(0.75)
                     }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(pauses.allMarked ? Color.white : CutPalette.ink)
                     .padding(.horizontal,13).frame(height:34)
-                    .background(pauses.allMarked ? Color.indigo : Color(white:0.18),in:Capsule())
+                    .background(pauses.allMarked ? Color.indigo : CutPalette.muted,in:Capsule())
                     .frame(minHeight:44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -351,7 +368,7 @@ struct Editor: View {
             } label: {
                 Image(systemName:search ? "arrow.right" : "magnifyingglass")
                     .font(.body.weight(.semibold)).frame(width:44,height:44)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(search ? Color.white : CutPalette.ink)
                     .background(search ? Color.indigo : Color.clear,in:Circle())
             }.accessibilityLabel(t(.search))
         }.padding(.horizontal,12)
@@ -365,7 +382,7 @@ struct Editor: View {
             .foregroundStyle(active ? Color.white : Color.secondary)
             .padding(.horizontal,8)
             .frame(maxWidth:.infinity,minHeight:50)
-            .background(active ? Color.indigo : Color(white:0.17),in:RoundedRectangle(cornerRadius:15))
+            .background(active ? Color.indigo : CutPalette.muted,in:RoundedRectangle(cornerRadius:15))
             .contentShape(Rectangle())
     }
 
@@ -397,8 +414,9 @@ struct Editor: View {
     var timeline: some View {
         VStack(spacing:4) {
             preview.frame(height:searchFocus ? 105 : 196)
+                .background(CutPalette.muted)
                 .overlay(alignment:.bottomTrailing) {
-                    Button { subtitles.toggle() } label: { Image(systemName:subtitles ? "captions.bubble.fill":"captions.bubble") }.padding()
+                    Button { subtitles.toggle() } label: { Image(systemName:subtitles ? "captions.bubble.fill":"captions.bubble").padding(8).background(.regularMaterial,in:Circle()) }.padding()
                 }
             Slider(value:Binding(get:{min(studio.position,studio.duration)},set:{studio.seek($0)}),in:0...max(0.01,studio.duration)).padding(.horizontal)
             controls
@@ -407,7 +425,7 @@ struct Editor: View {
             transcript
             actions
         }.fullScreenCover(isPresented:$fullscreen) {
-            VideoPlayer(player:studio.player).overlay(alignment:.topLeading) { Button(t(.back)) { fullscreen = false }.padding() }
+            VideoPlayer(player:studio.player).overlay(alignment:.topLeading) { Button(t(.back)) { fullscreen = false }.padding(10).background(.regularMaterial,in:Capsule()).padding() }
         }
     }
     var body: some View {
@@ -422,6 +440,7 @@ struct Editor: View {
                 if studio.source != nil { timeline }
                 else { Text(t(.replace)).font(.caption).foregroundStyle(.secondary).padding() }
             }
+            .cutCanvas()
             .navigationTitle(t(.name)).navigationBarTitleDisplayMode(.inline)
             .toolbarTitleMenu {
                 if let url = studio.source {
@@ -449,7 +468,7 @@ struct Editor: View {
         .onChange(of:phase) { _,value in
             if value == .active { preferred = Locale.preferredLanguages }
         }
-        .preferredColorScheme(.dark).tint(.indigo)
+        .preferredColorScheme(.light).tint(.indigo)
         .disabled(studio.busy)
         .overlay { if studio.busy { ProgressView(studio.downloading ? t(.download) : t(.processing)).padding(24).background(.regularMaterial,in:RoundedRectangle(cornerRadius:16)) } }
         .onChange(of:pick) { _,item in
@@ -523,7 +542,7 @@ private struct MarkedSentence: View {
         func flush() {
             guard !buffer.isEmpty else { return }
             var part = AttributedString(buffer)
-            part.foregroundColor = struck ? Color.indigo : Color.white
+            part.foregroundColor = struck ? Color.indigo : CutPalette.ink
             if struck { part.strikethroughStyle = Text.LineStyle(pattern:.solid,color:.indigo) }
             output.append(part)
             buffer = ""
@@ -569,14 +588,15 @@ private struct WordPicker: View {
                             } label: {
                                 Text(word.text).strikethrough(selected)
                                     .font(.body.weight(.medium))
-                                    .foregroundStyle(selected ? Color.indigo : Color.white)
+                                    .foregroundStyle(selected ? Color.indigo : CutPalette.ink)
                                     .padding(.horizontal,6).frame(maxWidth:.infinity,minHeight:46)
-                                    .background(selected ? Color.indigo.opacity(0.18) : Color.white.opacity(0.09),in:RoundedRectangle(cornerRadius:12))
+                                    .background(selected ? Color.indigo.opacity(0.18) : Color.white,in:RoundedRectangle(cornerRadius:12))
                             }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }.padding(.horizontal)
                 }
             }
+            .cutCanvas()
             .navigationTitle(UIString.pickWords.text(language))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

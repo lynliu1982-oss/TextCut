@@ -75,6 +75,7 @@ struct WorksGallery: View {
                 if studio.works.isEmpty { ContentUnavailableView(t(.noExports),systemImage:"film") }
                 if copying { ProgressView(t(.photos)).padding().background(.regularMaterial,in:RoundedRectangle(cornerRadius:14)) }
             }
+            .cutCanvas()
             .navigationTitle(t(.gallery))
             .toolbar { Button(t(.done)) { dismiss() } }
         }
@@ -126,6 +127,8 @@ private struct RenameWork: View {
                 }
                 if !errorText.isEmpty { Text(errorText).foregroundStyle(.red) }
             }
+            .scrollContentBackground(.hidden)
+            .cutCanvas()
             .navigationTitle(t(.rename)).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) { Button(t(.cancel)) { dismiss() } }
@@ -140,7 +143,7 @@ private struct CoverFrame: View {
     @State private var image: UIImage?
     @State private var duration = ""
     var body: some View {
-        Color(white:0.13).aspectRatio(1.25,contentMode:.fit)
+        CutPalette.muted.aspectRatio(1.25,contentMode:.fit)
             .overlay {
                 if let image { Image(uiImage:image).resizable().scaledToFill() }
                 else { Image(systemName:"film").foregroundStyle(.secondary) }
