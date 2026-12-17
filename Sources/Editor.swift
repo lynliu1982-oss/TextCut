@@ -50,7 +50,10 @@ struct Editor: View {
             Text("0.5×")
             Slider(value:$speedTick, in:5...20, step:1, onEditingChanged: { editing in
                 draggingSpeed = editing
-                if !editing { applySpeed() }
+                if !editing {
+                    applySpeed()
+                    withAnimation(.easeInOut(duration:0.18)) { showSpeed = false }
+                }
             })
             .accessibilityLabel(t(.speed)).accessibilityValue(speedLabel)
             Text("2.0×")
