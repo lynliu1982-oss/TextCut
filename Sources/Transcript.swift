@@ -36,7 +36,8 @@ struct Phrase: Identifiable {
                 let limit = min(chars.count,offset+word.text.count)
                 let indices = (offset..<limit).filter { voiced(chars[$0]) }
                 let a = max(start,word.start)
-                let b = i+1 < words.count ? min(end,words[i+1].start) : end
+                let limitTime = i+1 < words.count ? min(end,words[i+1].start) : end
+                let b = min(limitTime, word.speechEnd ?? limitTime)
                 if b > a {
                     for (j,k) in indices.enumerated() {
                         let step = (b-a)/Double(indices.count)
