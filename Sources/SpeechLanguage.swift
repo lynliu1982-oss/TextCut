@@ -63,7 +63,7 @@ enum AppLanguage: String, CaseIterable {
 }
 
 enum UIString: CaseIterable {
-    case permissions, video, empty, unsupported, importMovie, record, language, system, retranscribe, editCaption, restore, onlyCaption, cancel, save, speed, pause, restoreFirst, remove, hold, search, delete, back, title, instructions, replace, name, gallery, download, processing, noExports, done, notice, ok, settings, rename, invalidName, taken, photos, both, savedPhotos, photosDenied
+    case pickWords, permissions, video, empty, unsupported, importMovie, record, language, system, retranscribe, editCaption, restore, onlyCaption, cancel, save, speed, pause, restoreFirst, remove, hold, search, delete, back, title, instructions, replace, name, gallery, download, processing, noExports, done, notice, ok, settings, rename, invalidName, taken, photos, both, savedPhotos, photosDenied
     func text(_ language: AppLanguage) -> String {
         let index: Int
         switch language {
@@ -99,7 +99,8 @@ enum UIString: CaseIterable {
         case .pause: return ["Pause ","停顿 ","停頓 ","無音 ","Pause ","Pause ","Pausa ","Pausa ","무음 "]
         case .restoreFirst: return ["Restore transcript before word cuts","先恢复原文再按词剪辑","先還原原文再剪詞","単語編集には原文を復元","Vor dem Schneiden einzelner Wörter Originaltext wiederherstellen","Rétablir le texte avant de couper un mot","Restaura el texto antes de cortar palabras","Restaure o texto antes de cortar palavras","단어를 자르려면 원문을 먼저 복원하세요"]
         case .remove: return ["Remove ","删除 ","刪除 ","削除 ","Entfernen: ","Supprimer : ","Eliminar: ","Remover: ","삭제: "]
-        case .hold: return ["Hold a character to mark or unmark it","长按单字标记或取消删除","長按單字標記或取消刪除","長押しで1文字を選択・解除","Zeichen gedrückt halten zum Markieren","Appui long pour marquer un caractère","Mantén una letra para marcarla","Segure uma letra para marcar","글자를 길게 눌러 선택 또는 해제"]
+        case .pickWords: return ["Select words to remove","选择要删除的词","選擇要刪除的詞","削除する単語を選択","Wörter zum Löschen auswählen","Sélectionner les mots à retirer","Elige palabras para eliminar","Selecione as palavras a remover","삭제할 단어 선택"]
+        case .hold: return ["Tap text to select words · Tap time to play","点句子选词删除，点时间播放","點句子選詞刪除，點時間播放","文をタップして単語を選択・時間で再生","Text für Wortauswahl · Zeit zum Abspielen","Texte pour sélectionner · Heure pour lire","Texto para elegir · Tiempo para reproducir","Texto para selecionar · Tempo para reproduzir","문장 탭으로 단어 선택 · 시간 탭으로 재생"]
         case .search: return ["Search","搜索","搜尋","検索","Suchen","Rechercher","Buscar","Buscar","검색"]
         case .delete: return ["Delete","确认删除","確認刪除","削除を確定","Löschen","Supprimer","Eliminar","Excluir","삭제"]
         case .back: return ["Back","返回","返回","戻る","Zurück","Retour","Volver","Voltar","뒤로"]

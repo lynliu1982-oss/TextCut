@@ -1,4 +1,36 @@
 import Foundation
+import NaturalLanguage
+
+struct CaptionWord: Identifiable {
+    let range: Range<Int>
+    let text: String
+    var id: Int { range.lowerBound }
+
+    static func choices(in text: String) -> [CaptionWord] {
+        let tokenizer = NLTokenizer(unit: .word)
+        tokenizer.string = text
+        let chars = Array(text)
+        var spans = [Range<Int>]()
+        tokenizer.enumerateTokens(in: text.startIndex..<text.endIndex) { token, _ in
+            let start = text.distance(from:text.startIndex,to:token.lowerBound)
+            let end = text.distance(from:text.startIndex,to:token.upperBound)
+            guard start < end, chars[start..<end].contains(where: { $0.isLetter || $0.isNumber }) else { return true }
+            if let last = spans.last {
+                let gap = String(chars[last.upperBound..<start])
+                let joined = ["'", "’", "-", "‑"].contains(gap)
+                let latin = gap.isEmpty && chars[last.upperBound-1].isASCII && chars[start].isASCII
+                if joined || latin {
+                    spans[spans.count-1] = last.lowerBound..<end
+                    return true
+                }
+            }
+            spans.append(start..<end)
+            return true
+        }
+        return spans.map { CaptionWord(range:$0,text:String(chars[$0])) }
+    }
+}
+
 
 struct Word { let start: Double; let text: String; var speechEnd: Double? = nil }
 struct Phrase: Identifiable {
@@ -18,10 +50,30 @@ struct Phrase: Identifiable {
     var retained: [Range<Double>]?
     var savedTiming: [[Range<Double>]]?
 
+    var markedWordCount: Int {
+        guard !marked.isEmpty else { return 0 }
+        return CaptionWord.choices(in:text).filter { marked.contains($0.id) }.count
+    }
+
+    private var keptIndices: [Int] {
+        let chars = Array(text)
+        var output = [Int]()
+        var space: Int?
+        for (i,c) in chars.enumerated() where !marked.contains(i) {
+            if c.isWhitespace { space = i; continue }
+            let closing = ".,!?;:，。！？；：、…".contains(c)
+            if closing && output.isEmpty { space = nil; continue }
+            if let s = space, !output.isEmpty && !closing { output.append(s) }
+            space = nil
+            output.append(i)
+        }
+        return output
+    }
+
     var visibleText: String {
         guard !marked.isEmpty else { return text }
-        return String(text.enumerated().compactMap { marked.contains($0.offset) ? nil : $0.element })
-            .split(whereSeparator: { $0.isWhitespace }).joined(separator:" ")
+        let chars = Array(text)
+        return String(keptIndices.map { chars[$0] })
     }
 
     private var glyphTiming: [[Range<Double>]] {
@@ -92,14 +144,7 @@ struct Phrase: Identifiable {
         var copy = self
         copy.retained = clips
         let timing = glyphTiming
-        var kept = [[Range<Double>]]()
-        var space = false
-        for (i,c) in text.enumerated() where !marked.contains(i) {
-            if c.isWhitespace { space = !kept.isEmpty; continue }
-            if space { kept.append([]); space = false }
-            kept.append(timing[i])
-        }
-        copy.savedTiming = kept
+        copy.savedTiming = keptIndices.map { timing[$0] }
         copy.text = visibleText
         copy.original = nil
         copy.words = []
@@ -291,7 +336,7 @@ struct CutSelection {
     let total: Int
     let hasContent: Bool
     init(_ rows: [Phrase]) {
-        pending = rows.reduce(0) { $0 + ($1.keep ? $1.marked.count : 1) }
+        pending = rows.reduce(0) { $0 + ($1.keep ? $1.markedWordCount : 1) }
         hasContent = rows.contains { !$0.playbackRanges.isEmpty }
         total = rows.count
     }

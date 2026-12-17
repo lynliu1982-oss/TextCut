@@ -218,6 +218,15 @@ struct Editor: View {
             Button { fullscreen = true } label: { Image(systemName:"arrow.up.left.and.arrow.down.right") }
         }.font(.subheadline).padding(.horizontal)
     }
+    @State private var wordTarget: Phrase?
+
+    func chooseWords(_ row:Phrase) {
+        guard row.keep, !row.pause else { return }
+        studio.player.pause()
+        searchFocus = false
+        wordTarget = row
+    }
+
     func playRow(_ row:Phrase) {
         if let i = studio.ids.firstIndex(of:row.id) {
             studio.seek(studio.captions[i].start)
@@ -236,20 +245,23 @@ struct Editor: View {
                     .font(.title3).frame(width:40,height:44) }
                 .accessibilityLabel(t(.delete) + " " + row.text)
                 .accessibilityAddTraits(row.keep && row.marked.isEmpty ? [] : .isSelected)
-            Text(clock(row.start)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            Button { playRow(row) } label: {
+                Text(clock(row.start)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .frame(minWidth:44,minHeight:44).contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityLabel(Text(clock(row.start)))
             if row.pause {
                 Text(t(.pause) + String(format:"%.2f s",row.end-row.start))
                     .strikethrough(!row.keep).foregroundStyle(row.keep ? Color.gray : .indigo)
                     .frame(maxWidth:.infinity,alignment:.leading)
                     .onTapGesture { playRow(row) }
             } else {
-                CharacterLine(row:row,play:{ playRow(row) }) { index in
-                    guard let i = studio.phrases.firstIndex(where:{$0.id == row.id}),
-                          studio.phrases[i].keep, studio.phrases[i].text == row.text else { return }
-                    var rows = studio.phrases
-                    if !rows[i].marked.insert(index).inserted { rows[i].marked.remove(index) }
-                    change(rows)
-                }.frame(maxWidth:.infinity,alignment:.leading)
+                MarkedSentence(row:row)
+                    .frame(maxWidth:.infinity,alignment:.leading)
+                    .padding(.vertical,8).contentShape(Rectangle())
+                    .gesture(LongPressGesture(minimumDuration:0.38).exclusively(before:TapGesture())
+                        .onEnded { _ in chooseWords(row) })
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { chooseWords(row) }
             }
             if !row.pause {
                 Button {
@@ -436,6 +448,15 @@ struct Editor: View {
                 if let result { run { try await open(result.get()) } }
             }.ignoresSafeArea()
         }
+        .sheet(item:$wordTarget) { row in
+            WordPicker(row:row,language:language) { marked in
+                guard let i = studio.phrases.firstIndex(where: { $0.id == row.id }),
+                      studio.phrases[i].text == row.text, studio.phrases[i].marked != marked else { return }
+                var rows = studio.phrases
+                rows[i].marked = marked
+                change(rows)
+            }
+        }
         .sheet(item:$editing) { row in captionSheet(row) }
         .sheet(isPresented:$gallery) {
             WorksGallery(studio:studio,language:language,photoRequest:$photoRequest)
@@ -468,75 +489,87 @@ struct Surface: UIViewRepresentable {
     func updateUIView(_ view:CanvasView,context:Context) { (view.layer as? AVPlayerLayer)?.player = player }
 }
 
-private struct CharacterLine: UIViewRepresentable {
+
+private struct MarkedSentence: View {
     let row: Phrase
-    let play: () -> Void
-    let mark: (Int) -> Void
-
-    final class Handler: NSObject {
-        var line: CharacterLine
-        init(_ line: CharacterLine) { self.line = line }
-        @objc func tap(_ gesture: UITapGestureRecognizer) { line.play() }
-        @objc func hold(_ gesture: UILongPressGestureRecognizer) {
-            guard gesture.state == .began, let view = gesture.view as? UITextView,
-                  line.row.keep else { return }
-            var point = gesture.location(in:view)
-            point.x -= view.textContainerInset.left
-            point.y -= view.textContainerInset.top
-            let layout = view.layoutManager
-            let container = view.textContainer
-            layout.ensureLayout(for:container)
-            let glyph = layout.glyphIndex(for:point,in:container)
-            guard glyph < layout.numberOfGlyphs,
-                  layout.boundingRect(forGlyphRange:NSRange(location:glyph,length:1),in:container)
-                    .insetBy(dx:-1,dy:-3).contains(point) else { return }
-            let offset = layout.characterIndex(for:point,in:container,fractionOfDistanceBetweenInsertionPoints:nil)
-            let text = line.row.text
-            guard offset < text.utf16.count else { return }
-            let range = (text as NSString).rangeOfComposedCharacterSequence(at:offset)
-            guard let index = Range(range,in:text)?.lowerBound, !text[index].isWhitespace else { return }
-            UISelectionFeedbackGenerator().selectionChanged()
-            line.mark(text.distance(from:text.startIndex,to:index))
+    var body: some View {
+        Text(attributed)
+    }
+    private var attributed: AttributedString {
+        var output = AttributedString()
+        var buffer = ""
+        var struck = false
+        func flush() {
+            guard !buffer.isEmpty else { return }
+            var part = AttributedString(buffer)
+            part.foregroundColor = struck ? Color.indigo : Color.white
+            if struck { part.strikethroughStyle = Text.LineStyle(pattern:.solid,color:.indigo) }
+            output.append(part)
+            buffer = ""
         }
+        for (offset,c) in row.text.enumerated() {
+            let deleted = !row.keep || row.marked.contains(offset)
+            if deleted != struck { flush(); struck = deleted }
+            buffer.append(c)
+        }
+        flush()
+        return output
+    }
+}
+
+private struct WordPicker: View {
+    let row: Phrase
+    let language: AppLanguage
+    let apply: (Set<Int>) -> Void
+    let choices: [CaptionWord]
+    @State private var marked: Set<Int>
+    @Environment(\.dismiss) private var dismiss
+
+    init(row:Phrase,language:AppLanguage,apply:@escaping (Set<Int>)->Void) {
+        self.row = row
+        self.language = language
+        self.apply = apply
+        choices = CaptionWord.choices(in:row.text)
+        _marked = State(initialValue:row.marked)
     }
 
-    func makeCoordinator() -> Handler { Handler(self) }
-    func makeUIView(context: Context) -> UITextView {
-        let view = UITextView(usingTextLayoutManager:false)
-        view.isEditable = false
-        view.isSelectable = false
-        view.isScrollEnabled = false
-        view.textContainerInset = UIEdgeInsets(top:7,left:0,bottom:7,right:0)
-        view.textContainer.lineFragmentPadding = 0
-        view.backgroundColor = .clear
-        view.setContentCompressionResistancePriority(.defaultLow,for:.horizontal)
-        let press = UILongPressGestureRecognizer(target:context.coordinator,action:#selector(Handler.hold(_:)))
-        press.minimumPressDuration = 0.38
-        let tap = UITapGestureRecognizer(target:context.coordinator,action:#selector(Handler.tap(_:)))
-        tap.require(toFail:press)
-        view.addGestureRecognizer(press)
-        view.addGestureRecognizer(tap)
-        return view
-    }
-    func updateUIView(_ view:UITextView,context:Context) {
-        let previous = context.coordinator.line.row
-        context.coordinator.line = self
-        let font = UIFont.preferredFont(forTextStyle:.body)
-        if view.text == row.text && previous.marked == row.marked && previous.keep == row.keep && view.font == font { return }
-        let display = NSMutableAttributedString(string:row.text,attributes:[.font:font,.foregroundColor:UIColor.white])
-        var offset = 0
-        for (i,c) in row.text.enumerated() {
-            let length = String(c).utf16.count
-            if !row.keep || row.marked.contains(i) {
-                display.addAttributes([.strikethroughStyle:NSUnderlineStyle.single.rawValue,
-                    .foregroundColor:UIColor.systemIndigo],range:NSRange(location:offset,length:length))
+    var body: some View {
+        NavigationStack {
+            VStack(alignment:.leading,spacing:12) {
+                MarkedSentence(row:preview).font(.headline).padding(.horizontal)
+                    .fixedSize(horizontal:false,vertical:true)
+                ScrollView {
+                    LazyVGrid(columns:[GridItem(.adaptive(minimum:90),spacing:8)],spacing:10) {
+                        ForEach(choices) { word in
+                            let selected = marked.contains(word.id)
+                            Button {
+                                if selected { marked.subtract(word.range) }
+                                else { marked.formUnion(word.range) }
+                            } label: {
+                                Text(word.text).strikethrough(selected)
+                                    .font(.body.weight(.medium))
+                                    .foregroundStyle(selected ? Color.indigo : Color.white)
+                                    .padding(.horizontal,6).frame(maxWidth:.infinity,minHeight:46)
+                                    .background(selected ? Color.indigo.opacity(0.18) : Color.white.opacity(0.09),in:RoundedRectangle(cornerRadius:12))
+                            }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+                        }
+                    }.padding(.horizontal)
+                }
             }
-            offset += length
-        }
-        view.attributedText = display
+            .navigationTitle(UIString.pickWords.text(language))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement:.cancellationAction) { Button(UIString.cancel.text(language)) { dismiss() } }
+                ToolbarItem(placement:.confirmationAction) {
+                    Button(UIString.done.text(language)) { apply(marked); dismiss() }
+                        .disabled(marked == row.marked)
+                }
+            }
+        }.presentationDetents([.medium,.large])
     }
-    func sizeThatFits(_ proposal:ProposedViewSize,uiView:UITextView,context:Context) -> CGSize? {
-        guard let width = proposal.width, width > 0 else { return nil }
-        return uiView.sizeThatFits(CGSize(width:width,height:CGFloat.greatestFiniteMagnitude))
+    private var preview: Phrase {
+        var p = row
+        p.marked = marked
+        return p
     }
 }

@@ -217,3 +217,26 @@ var partial = padded[1]
 partial.marked.insert(1)
 precondition(partial.playbackRanges == [0.5..<1.5,2.0..<2.5])
 print("Sentence padding checks passed")
+
+func verifyWordSelection() {
+    var row = Phrase(start:0,end:4,text:"The story I hear,",words:[
+        Word(start:0,text:"The"),Word(start:1,text:"story"),Word(start:2,text:"I"),Word(start:3,text:"hear,")])
+    let choices = CaptionWord.choices(in:row.text)
+    precondition(choices.map(\.text) == ["The","story","I","hear"])
+    row.marked.formUnion(choices[1].range)
+    precondition(row.visibleText == "The I hear," && row.markedWordCount == 1)
+    precondition(row.playbackRanges == [0.0..<1.0,2.0..<4.0])
+    precondition(row.confirmed()?.id == row.id && row.confirmed()?.text == "The I hear,")
+    row.marked.subtract(choices[1].range)
+    precondition(row.visibleText == row.text)
+    var repeated = Phrase(start:0,end:3,text:"go go home.")
+    let second = CaptionWord.choices(in:repeated.text)[1]
+    precondition(second.id == 3)
+    repeated.marked.formUnion(second.range)
+    precondition(repeated.visibleText == "go home.")
+    precondition(CaptionWord.choices(in:"don't re-enter!").map(\.text) == ["don't","re-enter"])
+    let chinese = CaptionWord.choices(in:"今天去北京。")
+    precondition(chinese.map(\.text).joined() == "今天去北京" && chinese.contains { $0.text.count > 1 })
+}
+verifyWordSelection()
+print("Word picker checks passed")
