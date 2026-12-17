@@ -49,6 +49,8 @@ struct Phrase: Identifiable {
     }
     var retained: [Range<Double>]?
     var savedTiming: [[Range<Double>]]?
+    var protectsWordEdges = false
+    private var hasSpeechTiming: Bool { protectsWordEdges || words.contains { $0.speechEnd != nil } }
 
     var markedWordCount: Int {
         guard !marked.isEmpty else { return 0 }
@@ -123,7 +125,25 @@ struct Phrase: Identifiable {
         guard !marked.isEmpty else { return source }
         guard visibleText.contains(where:{ !$0.isWhitespace && !$0.isPunctuation }) else { return [] }
         let timing = glyphTiming
-        let excluded = marked.sorted().flatMap { timing[$0] }
+        var excluded = [Range<Double>]()
+        for cut in marked.sorted().filter({ timing.indices.contains($0) }).flatMap({ timing[$0] }).sorted(by: { $0.lowerBound < $1.lowerBound }) {
+            if let last = excluded.last, cut.lowerBound <= last.upperBound + 0.00002 {
+                excluded[excluded.count-1] = last.lowerBound..<max(last.upperBound, cut.upperBound)
+            } else { excluded.append(cut) }
+        }
+        if hasSpeechTiming {
+            // ASR boundaries are approximate. Keep a small edge of uncertain speech
+            // where a cut abuts a retained word, rather than clipping its sound.
+            let neighbors = timing.indices.filter { !marked.contains($0) }.flatMap { timing[$0] }
+            excluded = excluded.compactMap { cut in
+                let guardTime = min(0.06, (cut.upperBound-cut.lowerBound)*0.18)
+                let left = neighbors.filter { $0.lowerBound < cut.lowerBound && $0.upperBound >= cut.lowerBound-0.06 }.map(\.upperBound).max()
+                let right = neighbors.filter { $0.upperBound > cut.upperBound && $0.lowerBound <= cut.upperBound+0.06 }.map(\.lowerBound).min()
+                let a = left.map { max(cut.lowerBound, $0 + guardTime) } ?? cut.lowerBound
+                let b = right.map { min(cut.upperBound, $0 - guardTime) } ?? cut.upperBound
+                return a < b ? a..<b : nil
+            }
+        }
         var output = [Range<Double>]()
         for span in source {
             var cursor = span.lowerBound
@@ -143,6 +163,7 @@ struct Phrase: Identifiable {
         guard !clips.isEmpty else { return nil }
         var copy = self
         copy.retained = clips
+        copy.protectsWordEdges = hasSpeechTiming
         let timing = glyphTiming
         copy.savedTiming = keptIndices.map { timing[$0] }
         copy.text = visibleText
@@ -157,7 +178,31 @@ struct Phrase: Identifiable {
             .trimmingCharacters(in:.whitespacesAndNewlines)
         guard !pause, !clean.isEmpty, clean != text else { return }
         let source = original ?? text
-        savedTiming = nil
+        // Retain existing audio alignment for unchanged text. Only the corrected
+        // span needs a new mapping; do not stretch timing across the whole sentence.
+        let old = Array(text), next = Array(clean), oldTiming = glyphTiming
+        var prefix = 0, suffix = 0
+        while prefix < min(old.count,next.count) && old[prefix] == next[prefix] { prefix += 1 }
+        while suffix < min(old.count,next.count)-prefix && old[old.count-1-suffix] == next[next.count-1-suffix] { suffix += 1 }
+        var aligned = Array(repeating:[Range<Double>](),count:next.count)
+        for i in 0..<prefix { aligned[i] = oldTiming[i] }
+        for i in 0..<suffix { aligned[next.count-1-i] = oldTiming[old.count-1-i] }
+        let spans = oldTiming[prefix..<(old.count-suffix)].flatMap { $0 }
+        let voiced = (prefix..<(next.count-suffix)).filter { !next[$0].isWhitespace && !next[$0].isPunctuation }
+        if !voiced.isEmpty {
+            let unit = spans.reduce(0.0) { $0 + $1.upperBound-$1.lowerBound } / Double(voiced.count)
+            var elapsed = 0.0
+            for span in spans {
+                for (j,i) in voiced.enumerated() {
+                    let a = max(span.lowerBound,span.lowerBound+Double(j)*unit-elapsed)
+                    let b = min(span.upperBound,span.lowerBound+Double(j+1)*unit-elapsed)
+                    if a < b { aligned[i].append(a..<b) }
+                }
+                elapsed += span.upperBound-span.lowerBound
+            }
+        }
+        protectsWordEdges = hasSpeechTiming
+        savedTiming = aligned
         marked = []
         text = clean
         original = clean == source ? nil : source

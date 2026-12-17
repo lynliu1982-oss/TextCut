@@ -215,7 +215,9 @@ precondition(tight.count == 2 && tight[0].end == 1.125 && tight[1].start == tigh
 precondition(tight[0].start == 0 && tight[1].end == 2.25)
 var partial = padded[1]
 partial.marked.insert(1)
-precondition(partial.playbackRanges == [0.5..<1.5,2.0..<2.5])
+precondition(partial.playbackRanges.count == 2)
+precondition(abs(partial.playbackRanges[0].upperBound-1.56)<0.000001)
+precondition(partial.playbackRanges[1] == 2.0..<2.5)
 print("Sentence padding checks passed")
 
 func verifyWordSelection() {
@@ -240,6 +242,22 @@ func verifyWordSelection() {
 }
 verifyWordSelection()
 print("Word picker checks passed")
+
+// Word deletion must not eat speech around either cut boundary.
+var speech = Phrase(start:0,end:3,text:"one two three",words:[
+    Word(start:0,text:"one",speechEnd:1),
+    Word(start:1,text:"two",speechEnd:2),
+    Word(start:2,text:"three",speechEnd:3)])
+speech.marked.formUnion(CaptionWord.choices(in:speech.text)[1].range)
+let protected = speech.playbackRanges
+precondition(protected.count == 2 && abs(protected[0].upperBound-1.06)<0.000001 && abs(protected[1].lowerBound-1.94)<0.000001)
+precondition(speech.visibleText == "one three")
+speech.marked = []
+speech.correct("one longer three")
+speech.marked.formUnion(CaptionWord.choices(in:speech.text)[1].range)
+let corrected = speech.playbackRanges
+precondition(corrected.count == 2 && abs(corrected[0].upperBound-1.06)<0.000001 && abs(corrected[1].lowerBound-1.94)<0.000001)
+print("Adjacent speech boundary and corrected text timing checks passed")
 
 func checkPauseSelection() {
     var text = Phrase(start:0,end:2,text:"Hello world")
