@@ -10,11 +10,105 @@ struct Phrase: Identifiable {
     var words: [Word] = []
     var original: String? = nil
 
+    var marked = Set<Int>()
+    var retained: [Range<Double>]?
+    var savedTiming: [[Range<Double>]]?
+
+    var visibleText: String {
+        guard !marked.isEmpty else { return text }
+        return String(text.enumerated().compactMap { marked.contains($0.offset) ? nil : $0.element })
+            .split(whereSeparator: { $0.isWhitespace }).joined(separator:" ")
+    }
+
+    private var glyphTiming: [[Range<Double>]] {
+        if let savedTiming { return savedTiming }
+        let chars = Array(text)
+        var result = Array(repeating:[Range<Double>](),count:chars.count)
+        func voiced(_ c:Character) -> Bool { !c.isWhitespace && !c.isPunctuation }
+        if retained == nil && original == nil && !words.isEmpty {
+            var offset = 0
+            for (i,word) in words.enumerated() {
+                while offset < chars.count && chars[offset].isWhitespace { offset += 1 }
+                let limit = min(chars.count,offset+word.text.count)
+                let indices = (offset..<limit).filter { voiced(chars[$0]) }
+                let a = max(start,word.start)
+                let b = i+1 < words.count ? min(end,words[i+1].start) : end
+                if b > a {
+                    for (j,k) in indices.enumerated() {
+                        let step = (b-a)/Double(indices.count)
+                        result[k] = [(a+Double(j)*step)..<(j+1 == indices.count ? b : a+Double(j+1)*step)]
+                    }
+                }
+                offset = limit
+            }
+            if offset == chars.count { return result }
+        }
+        // Edited text has no word alignment. Map onto the retained audio only.
+        let source = retained ?? [start..<end]
+        let indices = chars.indices.filter { voiced(chars[$0]) }
+        guard !indices.isEmpty else { return result }
+        let unit = source.reduce(0.0) { $0 + ($1.upperBound-$1.lowerBound) } / Double(indices.count)
+        var elapsed = 0.0
+        for span in source {
+            for (i,k) in indices.enumerated() {
+                let lower = max(span.lowerBound,span.lowerBound + Double(i)*unit - elapsed)
+                let upper = min(span.upperBound,span.lowerBound + Double(i+1)*unit - elapsed)
+                if lower < upper { result[k].append(lower..<upper) }
+            }
+            elapsed += span.upperBound-span.lowerBound
+        }
+        return result
+    }
+
+    var playbackRanges: [Range<Double>] {
+        guard keep else { return [] }
+        let source = retained ?? [start..<end]
+        guard !marked.isEmpty else { return source }
+        guard visibleText.contains(where:{ !$0.isWhitespace && !$0.isPunctuation }) else { return [] }
+        let timing = glyphTiming
+        let excluded = marked.sorted().flatMap { timing[$0] }
+        var output = [Range<Double>]()
+        for span in source {
+            var cursor = span.lowerBound
+            for cut in excluded where cut.upperBound > cursor && cut.lowerBound < span.upperBound {
+                if cut.lowerBound - cursor > 0.00002 { output.append(cursor..<cut.lowerBound) }
+                cursor = max(cursor,cut.upperBound)
+            }
+            if span.upperBound - cursor > 0.00002 { output.append(cursor..<span.upperBound) }
+        }
+        return output
+    }
+
+    func confirmed() -> Phrase? {
+        guard keep else { return nil }
+        guard !marked.isEmpty else { return self }
+        let clips = playbackRanges
+        guard !clips.isEmpty else { return nil }
+        var copy = self
+        copy.retained = clips
+        let timing = glyphTiming
+        var kept = [[Range<Double>]]()
+        var space = false
+        for (i,c) in text.enumerated() where !marked.contains(i) {
+            if c.isWhitespace { space = !kept.isEmpty; continue }
+            if space { kept.append([]); space = false }
+            kept.append(timing[i])
+        }
+        copy.savedTiming = kept
+        copy.text = visibleText
+        copy.original = nil
+        copy.words = []
+        copy.marked = []
+        return copy
+    }
+
     mutating func correct(_ value: String) {
         let clean = value.split(whereSeparator: { $0.isNewline }).joined(separator:" ")
             .trimmingCharacters(in:.whitespacesAndNewlines)
         guard !pause, !clean.isEmpty, clean != text else { return }
         let source = original ?? text
+        savedTiming = nil
+        marked = []
         text = clean
         original = clean == source ? nil : source
     }
@@ -185,11 +279,13 @@ enum Transcript {
 struct CutSelection {
     let pending: Int
     let total: Int
+    let hasContent: Bool
     init(_ rows: [Phrase]) {
-        pending = rows.filter { !$0.keep }.count
+        pending = rows.reduce(0) { $0 + ($1.keep ? $1.marked.count : 1) }
+        hasContent = rows.contains { !$0.playbackRanges.isEmpty }
         total = rows.count
     }
-    var canDelete: Bool { pending > 0 && pending < total }
+    var canDelete: Bool { pending > 0 && hasContent }
     var canSave: Bool { pending == 0 && total > 0 }
     var deleteFraction: Double { pending == 0 ? 0.39 : 0.59 }
 }

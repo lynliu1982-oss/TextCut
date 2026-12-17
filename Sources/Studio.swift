@@ -171,16 +171,20 @@ enum Failure: Error { case video, speech, permission, empty, export }
         captions = []
         ids = []
         position = 0; active = nil; playing = false
-        guard let source, phrases.contains(where: { $0.keep }) else { return }
+        guard let source, phrases.contains(where: { !$0.playbackRanges.isEmpty }) else { return }
         let original = AVURLAsset(url:source)
         let movie = AVMutableComposition()
         func time(_ value: Double) -> CMTime { CMTime(seconds:value,preferredTimescale:60000) }
         for row in phrases where row.keep {
-            let range = CMTimeRange(start:time(row.start),end:time(row.end))
+            let ranges = row.playbackRanges
+            guard !ranges.isEmpty else { continue }
             let at = movie.duration
-            try movie.insertTimeRange(range,of:original,at:at)
+            for span in ranges {
+                let range = CMTimeRange(start:time(span.lowerBound),end:time(span.upperBound))
+                try movie.insertTimeRange(range,of:original,at:movie.duration)
+            }
             ids.append(row.id)
-            captions.append(Phrase(start:at.seconds/speed,end:movie.duration.seconds/speed,text:row.text))
+            captions.append(Phrase(start:at.seconds/speed,end:movie.duration.seconds/speed,text:row.visibleText))
         }
         guard let src = original.tracks(withMediaType:.video).first, let dst = movie.tracks(withMediaType:.video).first else { throw Failure.video }
         dst.preferredTransform = src.preferredTransform

@@ -99,7 +99,7 @@ enum UIString: CaseIterable {
         case .pause: return ["Pause ","停顿 ","停頓 ","無音 ","Pause ","Pause ","Pausa ","Pausa ","무음 "]
         case .restoreFirst: return ["Restore transcript before word cuts","先恢复原文再按词剪辑","先還原原文再剪詞","単語編集には原文を復元","Vor dem Schneiden einzelner Wörter Originaltext wiederherstellen","Rétablir le texte avant de couper un mot","Restaura el texto antes de cortar palabras","Restaure o texto antes de cortar palavras","단어를 자르려면 원문을 먼저 복원하세요"]
         case .remove: return ["Remove ","删除 ","刪除 ","削除 ","Entfernen: ","Supprimer : ","Eliminar: ","Remover: ","삭제: "]
-        case .hold: return ["Hold text to remove a word","长按文字删词","長按文字刪詞","長押しで単語を削除","Zum Löschen Wort gedrückt halten","Appui long pour retirer un mot","Mantén pulsado para quitar una palabra","Toque e segure para remover uma palavra","길게 눌러 단어 삭제"]
+        case .hold: return ["Hold a character to mark or unmark it","长按单字标记或取消删除","長按單字標記或取消刪除","長押しで1文字を選択・解除","Zeichen gedrückt halten zum Markieren","Appui long pour marquer un caractère","Mantén una letra para marcarla","Segure uma letra para marcar","글자를 길게 눌러 선택 또는 해제"]
         case .search: return ["Search","搜索","搜尋","検索","Suchen","Rechercher","Buscar","Buscar","검색"]
         case .delete: return ["Delete","确认删除","確認刪除","削除を確定","Löschen","Supprimer","Eliminar","Excluir","삭제"]
         case .back: return ["Back","返回","返回","戻る","Zurück","Retour","Volver","Voltar","뒤로"]

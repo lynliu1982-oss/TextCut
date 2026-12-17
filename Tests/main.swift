@@ -170,3 +170,23 @@ func checkCutActions() {
 }
 checkCutActions()
 print("Editor search and action checks passed")
+
+func checkCharacterCuts() {
+    var row = Phrase(start:0,end:3,text:"今天好。",words:[Word(start:0,text:"今天"),Word(start:2,text:"好。")])
+    row.marked.insert(1)
+    precondition(row.visibleText == "今好。" && row.playbackRanges == [0.0..<1.0,2.0..<3.0])
+    precondition(CutSelection([row]).canDelete)
+    var kept = row.confirmed()!
+    precondition(kept.id == row.id && kept.text == "今好。" && kept.playbackRanges == row.playbackRanges)
+    kept.marked.insert(0)
+    precondition(kept.playbackRanges == [2.0..<3.0])
+    row.marked.remove(1)
+    precondition(row.visibleText == row.text && row.playbackRanges == [0.0..<3.0])
+    row.marked = [0,1,2]
+    precondition(!CutSelection([row]).canDelete && row.confirmed() == nil)
+    var emoji = Phrase(start:0,end:3,text:"甲👩‍💻乙")
+    emoji.marked.insert(1)
+    precondition(emoji.visibleText == "甲乙" && emoji.playbackRanges.count == 2)
+}
+checkCharacterCuts()
+print("Inline character deletion checks passed")
