@@ -263,7 +263,7 @@ struct Editor: View {
                     }.accessibilityLabel(t(.cancel))
                 }.padding(.leading,12).background(.thinMaterial,in:Capsule())
             } else {
-                Text(t(.hold)).font(.caption).foregroundStyle(.secondary)
+                Text(t(.hold)).font(.caption).foregroundStyle(.white)
                 Spacer()
             }
             Button {
