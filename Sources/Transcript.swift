@@ -1,6 +1,6 @@
 import Foundation
 
-struct Word { let start: Double; let text: String }
+struct Word { let start: Double; let text: String; var speechEnd: Double? = nil }
 struct Phrase: Identifiable {
     let id = UUID()
     var start, end: Double
@@ -219,9 +219,10 @@ enum Transcript {
         }
         var rows = [Phrase]()
         var start = 0.0
-        if let first = words.first, first.timestamp > 0.6 {
-            rows.append(Phrase(start:0,end:first.timestamp,text:"",pause:true))
-            start = first.timestamp
+        let padding = 0.5
+        if let first = words.first, first.timestamp > padding + 0.00002 {
+            start = first.timestamp - padding
+            rows.append(Phrase(start:0,end:start,text:"",pause:true))
         }
         func append(_ text: String, to line: inout String) {
             if let left = line.last, let right = text.first,
@@ -266,14 +267,18 @@ enum Transcript {
             }
             let next = last+1 < words.count ? words[last+1].timestamp : length
             let silence = gap(after:last)
-            let pause = silence > 0.6
-            let end = pause ? next-silence : (last+1 == words.count ? length : next-silence/2)
-            let parts = words[first...last].map { Word(start:$0.timestamp,text:$0.substring) }
+            // Split short gaps once. Keep only surplus silence as a separate removable row.
+            let final = last+1 == words.count
+            let reserved = final ? padding : 2 * padding
+            let pause = silence > reserved + 0.00002
+            let end = pause ? next - silence + padding : (final ? length : next - silence/2)
+            let followingStart = pause ? (final ? next : next - padding) : end
+            let parts = words[first...last].map { Word(start:$0.timestamp,text:$0.substring,speechEnd:$0.timestamp+$0.duration) }
             var text = ""
             for part in parts { append(part.text, to:&text) }
             rows.append(Phrase(start:start,end:end,text:text,words:parts))
-            if pause { rows.append(Phrase(start:end,end:next,text:"",pause:true)) }
-            start = pause ? next : end
+            if pause { rows.append(Phrase(start:end,end:followingStart,text:"",pause:true)) }
+            start = followingStart
             first = last+1
         }
         return rows

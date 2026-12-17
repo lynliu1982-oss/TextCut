@@ -60,7 +60,7 @@ let longRows = segment("The walk through the city was beautiful and we watched t
 precondition(longRows.count == 2 && longRows.allSatisfy { $0.words.count >= 3 })
 let paused = Transcript.rows([Token(timestamp:0,duration:1,substring:"Hello,"),
                               Token(timestamp:2,duration:1,substring:"world.")],length:3,language:"en")
-precondition(paused.count == 3 && paused[1].pause && paused[1].start == 1 && paused[1].end == 2)
+precondition(paused.count == 2 && paused[0].end == 1.5 && paused[1].start == 1.5)
 print("Transcript segmentation checks passed")
 
 func clauses(_ input:[String], _ expected:[String]){
@@ -205,3 +205,15 @@ for (a,b) in zip(rates,rates.dropFirst()) { precondition(abs(b-a-0.1)<0.000001) 
 precondition(PlaybackRates.value(12.999999) == 1.3)
 precondition(PlaybackRates.position(12,from:1,to:1.5) == 8)
 print("Speed slider tests passed")
+
+let padded = Transcript.rows([Token(timestamp:1,duration:1,substring:"你好。"),Token(timestamp:4,duration:1,substring:"再见。")],length:6,language:"zh")
+precondition(padded.count == 5 && padded[1].start == 0.5 && padded[1].end == 2.5)
+precondition(padded[3].start == 3.5 && padded[3].end == 5.5)
+precondition(padded[2].pause && padded[2].start == 2.5 && padded[2].end == 3.5)
+let tight = Transcript.rows([Token(timestamp:0,duration:1,substring:"你好。"),Token(timestamp:1.25,duration:1,substring:"再见。")],length:2.25,language:"zh")
+precondition(tight.count == 2 && tight[0].end == 1.125 && tight[1].start == tight[0].end)
+precondition(tight[0].start == 0 && tight[1].end == 2.25)
+var partial = padded[1]
+partial.marked.insert(1)
+precondition(partial.playbackRanges == [0.5..<1.5,2.0..<2.5])
+print("Sentence padding checks passed")
