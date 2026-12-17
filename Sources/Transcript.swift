@@ -52,7 +52,7 @@ struct Phrase: Identifiable {
 
     var markedWordCount: Int {
         guard !marked.isEmpty else { return 0 }
-        return CaptionWord.choices(in:text).filter { marked.contains($0.id) }.count
+        return max(1,CaptionWord.choices(in:text).filter { !marked.isDisjoint(with:$0.range) }.count)
     }
 
     private var keptIndices: [Int] {
