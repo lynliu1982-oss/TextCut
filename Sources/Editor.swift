@@ -357,9 +357,9 @@ struct Editor: View {
                         Text(t(.selectPauses) + " (\(pauses.count))")
                             .lineLimit(1).minimumScaleFactor(0.75)
                     }
-                    .font(.subheadline.weight(.semibold))
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(pauses.allMarked ? Color.white : CutPalette.ink)
-                    .padding(.horizontal,13).frame(height:34)
+                    .padding(.horizontal,9).frame(height:30)
                     .background(pauses.allMarked ? Color.indigo : CutPalette.muted,in:Capsule())
                     .frame(minHeight:44).contentShape(Rectangle())
                 }
@@ -367,7 +367,21 @@ struct Editor: View {
                 .disabled(pauses.count == 0)
                 .opacity(pauses.count == 0 ? 0.45 : 1)
                 .accessibilityAddTraits(pauses.allMarked ? .isSelected : [])
-                Spacer()
+                Button {
+                    change(CutSelection.cleared(studio.phrases))
+                } label: {
+                    Text(t(.deselectAll))
+                        .font(.footnote.weight(.semibold))
+                        .lineLimit(1).minimumScaleFactor(0.72)
+                        .foregroundStyle(CutPalette.ink)
+                        .padding(.horizontal,9).frame(height:30)
+                        .background(CutPalette.muted,in:Capsule())
+                        .frame(minHeight:44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(selection.pending == 0)
+                .opacity(selection.pending == 0 ? 0.45 : 1)
+                Spacer(minLength:0)
             }
             Button {
                 if search { submitSearch() } else { search = true }

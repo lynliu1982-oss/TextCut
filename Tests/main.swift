@@ -170,6 +170,14 @@ func checkCutActions() {
 }
 checkCutActions()
 print("Editor search and action checks passed")
+var clearSentence = Phrase(start:0,end:2,text:"one two")
+clearSentence.marked.formUnion(CaptionWord.choices(in:clearSentence.text)[1].range)
+var clearPause = Phrase(start:2,end:3,text:"",pause:true)
+clearPause.keep = false
+let clearedAll = CutSelection.cleared([clearSentence,clearPause])
+precondition(CutSelection(clearedAll).pending == 0 && clearedAll.allSatisfy { $0.keep && $0.marked.isEmpty })
+precondition(clearedAll.map(\.id) == [clearSentence.id,clearPause.id])
+
 
 func checkCharacterCuts() {
     var row = Phrase(start:0,end:3,text:"今天好。",words:[Word(start:0,text:"今天"),Word(start:2,text:"好。")])

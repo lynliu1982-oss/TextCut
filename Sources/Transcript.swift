@@ -385,6 +385,14 @@ struct CutSelection {
         hasContent = rows.contains { !$0.playbackRanges.isEmpty }
         total = rows.count
     }
+    static func cleared(_ rows: [Phrase]) -> [Phrase] {
+        rows.map { row in
+            var copy = row
+            copy.keep = true
+            copy.marked.removeAll()
+            return copy
+        }
+    }
     var canDelete: Bool { pending > 0 && hasContent }
     var canSave: Bool { pending == 0 && total > 0 }
     var deleteFraction: Double { pending == 0 ? 0.39 : 0.59 }

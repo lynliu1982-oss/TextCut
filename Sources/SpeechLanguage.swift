@@ -63,7 +63,7 @@ enum AppLanguage: String, CaseIterable {
 }
 
 enum UIString: CaseIterable {
-    case pickWords, permissions, video, empty, unsupported, importMovie, record, language, system, retranscribe, editCaption, restore, onlyCaption, cancel, save, speed, pause, restoreFirst, remove, selectPauses, search, delete, back, title, instructions, replace, name, gallery, download, processing, noExports, done, notice, ok, settings, rename, invalidName, taken, photos, both, savedPhotos, photosDenied
+    case pickWords, permissions, video, empty, unsupported, importMovie, record, language, system, retranscribe, editCaption, restore, onlyCaption, cancel, save, speed, pause, restoreFirst, remove, selectPauses, deselectAll, search, delete, back, title, instructions, replace, name, gallery, download, processing, noExports, done, notice, ok, settings, rename, invalidName, taken, photos, both, savedPhotos, photosDenied
     func text(_ language: AppLanguage) -> String {
         let index: Int
         switch language {
@@ -101,6 +101,7 @@ enum UIString: CaseIterable {
         case .remove: return ["Remove ","删除 ","刪除 ","削除 ","Entfernen: ","Supprimer : ","Eliminar: ","Remover: ","삭제: "]
         case .pickWords: return ["Select words to remove","选择要删除的词","選擇要刪除的詞","削除する単語を選択","Wörter zum Löschen auswählen","Sélectionner les mots à retirer","Elige palabras para eliminar","Selecione as palavras a remover","삭제할 단어 선택"]
         case .selectPauses: return ["Select All Pauses","全选停顿","全選停頓","すべての無音を選択","Alle Pausen auswählen","Sélectionner toutes les pauses","Seleccionar todas las pausas","Selecionar todas as pausas","모든 무음 선택"]
+        case .deselectAll: return ["Deselect All","全部取消选择","取消全部選取","選択をすべて解除","Alle abwählen","Tout désélectionner","Deseleccionar todo","Desmarcar tudo","모두 선택 해제"]
         case .search: return ["Search","搜索","搜尋","検索","Suchen","Rechercher","Buscar","Buscar","검색"]
         case .delete: return ["Delete","确认删除","確認刪除","削除を確定","Löschen","Supprimer","Eliminar","Excluir","삭제"]
         case .back: return ["Back","返回","返回","戻る","Zurück","Retour","Volver","Voltar","뒤로"]
