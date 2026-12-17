@@ -490,7 +490,7 @@ private struct CharacterLine: UIViewRepresentable {
             guard glyph < layout.numberOfGlyphs,
                   layout.boundingRect(forGlyphRange:NSRange(location:glyph,length:1),in:container)
                     .insetBy(dx:-1,dy:-3).contains(point) else { return }
-            let offset = layout.characterIndex(forGlyphAt:glyph)
+            let offset = layout.characterIndex(for:point,in:container,fractionOfDistanceBetweenInsertionPoints:nil)
             let text = line.row.text
             guard offset < text.utf16.count else { return }
             let range = (text as NSString).rangeOfComposedCharacterSequence(at:offset)
