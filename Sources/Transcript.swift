@@ -11,6 +11,10 @@ struct Phrase: Identifiable {
     var original: String? = nil
 
     var marked = Set<Int>()
+    var selectionSymbol: String {
+        if !keep { return "xmark.circle.fill" }
+        return marked.isEmpty ? "circle" : "xmark.circle"
+    }
     var retained: [Range<Double>]?
     var savedTiming: [[Range<Double>]]?
 

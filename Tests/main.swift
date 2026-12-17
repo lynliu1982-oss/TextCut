@@ -190,3 +190,11 @@ func checkCharacterCuts() {
 }
 checkCharacterCuts()
 print("Inline character deletion checks passed")
+
+var indicator = Phrase(start:0,end:1,text:"示例")
+precondition(indicator.selectionSymbol == "circle")
+indicator.marked.insert(0)
+precondition(indicator.selectionSymbol == "xmark.circle")
+indicator.keep = false
+precondition(indicator.selectionSymbol == "xmark.circle.fill")
+print("Selection symbol checks passed")

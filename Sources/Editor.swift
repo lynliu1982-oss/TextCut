@@ -184,11 +184,11 @@ struct Editor: View {
                 guard let i = rows.firstIndex(where:{$0.id == row.id}) else { return }
                 rows[i].keep.toggle()
                 change(rows)
-            } label: { Image(systemName:row.keep ? "circle":"xmark.circle.fill")
-                    .foregroundStyle(row.keep ? Color.secondary : Color.indigo)
+            } label: { Image(systemName:row.selectionSymbol)
+                    .foregroundStyle(row.keep && row.marked.isEmpty ? Color.secondary : Color.indigo)
                     .font(.title3).frame(width:40,height:44) }
                 .accessibilityLabel(t(.delete) + " " + row.text)
-                .accessibilityAddTraits(row.keep ? [] : .isSelected)
+                .accessibilityAddTraits(row.keep && row.marked.isEmpty ? [] : .isSelected)
             Text(clock(row.start)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             if row.pause {
                 Text(t(.pause) + String(format:"%.2f s",row.end-row.start))
