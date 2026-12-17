@@ -279,9 +279,15 @@ struct Editor: View {
                     .frame(maxWidth:.infinity,alignment:.leading)
                     .padding(.vertical,8).contentShape(Rectangle())
                     .gesture(LongPressGesture(minimumDuration:0.38).exclusively(before:TapGesture())
-                        .onEnded { _ in chooseWords(row) })
+                        .onEnded { action in
+                            switch action {
+                            case .first: chooseWords(row)
+                            case .second: playRow(row)
+                            }
+                        })
                     .accessibilityAddTraits(.isButton)
-                    .accessibilityAction { chooseWords(row) }
+                    .accessibilityAction { playRow(row) }
+                    .accessibilityAction(named: Text(t(.pickWords))) { chooseWords(row) }
             }
             if !row.pause {
                 Button {
